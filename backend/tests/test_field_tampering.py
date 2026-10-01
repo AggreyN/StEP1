@@ -90,6 +90,7 @@ def _bodies(app_id: int) -> dict[tuple[str, str], tuple[str, dict]]:
         ("POST", "/tailor"): ("/tailor", {"job_text": "Data analyst intern. SQL, Python."}),
         ("POST", "/resumes"): ("/resumes", {"name": "Mine", "doc": resume_doc()}),
         ("PUT", "/resumes/{resume_id}"): ("/resumes/1", {"name": "Renamed"}),
+        ("POST", "/resume/preview"): ("/resume/preview", {"doc": resume_doc()}),
     }
 
 

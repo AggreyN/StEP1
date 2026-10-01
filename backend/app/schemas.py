@@ -613,11 +613,16 @@ class ResumeEntry(RequestModel):
     right: _text(limits.RESUME_FIELD_MAX) = ""
     sub: _text(limits.RESUME_FIELD_MAX) = ""
     sub_right: _text(limits.RESUME_FIELD_MAX) = ""
+    # Plain rows: a skills line, a coursework line.
     lines: list[_text(limits.RESUME_LINE_MAX)] = Field(
         default_factory=list, max_length=limits.RESUME_LINES_MAX
     )
+    # Bullet points.
+    bullets: list[_text(limits.RESUME_LINE_MAX)] = Field(
+        default_factory=list, max_length=limits.RESUME_BULLETS_MAX
+    )
 
-    @field_validator("lines")
+    @field_validator("lines", "bullets")
     @classmethod
     def _no_blank_lines(cls, v: list[str]) -> list[str]:
         return [line for line in v if line]
@@ -630,10 +635,9 @@ class ResumeSection(RequestModel):
 
 class ResumeDoc(RequestModel):
     """A resume as data. Rendered to PDF and DOCX in this order: name,
-    contact line, then each section's entries. An entry with a heading is an
-    experience-style block (heading and right on one row, sub and sub_right on
-    the next, lines as bullets); without one, its lines are plain rows (a
-    skills section)."""
+    contact line, then each section's entries. Within an entry: heading and
+    right on one row, sub and sub_right on the next, then its lines as plain
+    rows, then its bullets as bullet points."""
 
     name: _text(limits.RESUME_NAME_MAX, 1)
     contact: list[_text(limits.RESUME_CONTACT_CHARS_MAX, 1)] = Field(
@@ -687,6 +691,10 @@ class SavedResumeIn(RequestModel):
     posting_id: str | None = Field(default=None, min_length=1, max_length=limits.POSTING_ID_MAX)
 
 
+class ResumePreviewIn(RequestModel):
+    doc: ResumeDoc
+
+
 class SavedResumeUpdate(RequestModel):
     name: _text(limits.SAVED_RESUME_NAME_MAX, 1) | None = None
     doc: ResumeDoc | None = None
@@ -707,3 +715,24 @@ def document(model: BaseModel) -> dict:
     This is not a request body unpacked into a row: no column is set from it
     by name."""
     return model.model_dump(mode="json")
+
+
+def stored_document(doc: dict) -> dict:
+    """A document as stored, in today's shape. Documents saved before entries
+    had `bullets` used one rule instead: an entry with a heading rendered its
+    lines as bullets. Such an entry reads back with those lines as bullets.
+    Returns a new dict; the stored one is not changed."""
+    sections = []
+    for section in doc.get("sections") or []:
+        entries = []
+        for entry in section.get("entries") or []:
+            entry = {key: value for key, value in entry.items()}
+            if "bullets" not in entry:
+                if entry.get("heading"):
+                    entry["bullets"] = list(entry.get("lines") or [])
+                    entry["lines"] = []
+                else:
+                    entry["bullets"] = []
+            entries.append(entry)
+        sections.append({"title": section.get("title"), "entries": entries})
+    return {key: value for key, value in doc.items() if key != "sections"} | {"sections": sections}

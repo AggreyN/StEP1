@@ -488,6 +488,16 @@ def cases(w: World) -> dict[tuple[str, str], list[Attempt]]:
                     HIDDEN)
             for who in ("b", "c")
         ],
+        ("GET", "/resumes/{resume_id}/preview"): [
+            Attempt(who, "previews A's saved resume", "GET",
+                    f"/resumes/{w.a_saved_resume}/preview", HIDDEN)
+            for who in ("b", "c")
+        ],
+        ("POST", "/resume/preview"): [
+            # A draft is in the request; nothing stored is named.
+            Attempt("b", "previews a draft", "POST", "/resume/preview", OWN,
+                    json={"doc": resume_doc(name="Bravo")}),
+        ],
         ("GET", "/resumes/{resume_id}/download"): [
             Attempt(who, "downloads A's saved resume", "GET",
                     f"/resumes/{w.a_saved_resume}/download?format={fmt}", HIDDEN)

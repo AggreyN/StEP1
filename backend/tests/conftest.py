@@ -396,7 +396,7 @@ def resume_doc(
                         "right": "May 2026 - Aug 2026",
                         "sub": "Software Engineering Intern",
                         "sub_right": "Arlington, VA",
-                        "lines": [line],
+                        "bullets": [line],
                     }
                 ],
             },

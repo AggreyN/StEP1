@@ -165,6 +165,8 @@ LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "8000"))
 # Per signed-in person: each call costs real money.
 TAILOR_RATE_LIMIT = os.getenv("TAILOR_RATE_LIMIT", "10/day")
 EXTRACT_RATE_LIMIT = os.getenv("EXTRACT_RATE_LIMIT", "5/day")
+# Rendering an unsaved draft to PDF: cheap, but not free.
+PREVIEW_RATE_LIMIT = os.getenv("PREVIEW_RATE_LIMIT", "60/hour")
 
 # --- Admin and notifications ---
 # Who may see the admin pages: signed-in people whose email is in this list,
@@ -284,6 +286,7 @@ def _check_rate_limits() -> None:
         "REVIEW_RATE_LIMIT",
         "TAILOR_RATE_LIMIT",
         "EXTRACT_RATE_LIMIT",
+        "PREVIEW_RATE_LIMIT",
     ):
         try:
             parse(globals()[name])

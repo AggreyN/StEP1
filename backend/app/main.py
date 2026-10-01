@@ -158,7 +158,7 @@ def create_app(*, prod: bool = config.APP_ENV == "prod") -> FastAPI:
         # silently falls back to guessing (the Rackner bug, again).
         # Content-Disposition carries a download's file name; without this a
         # page on another origin cannot read it.
-        expose_headers=["Retry-After", "Content-Disposition"],
+        expose_headers=["Retry-After", "Content-Disposition", "X-Resume-Pages"],
     )
     app.add_middleware(SecurityHeadersMiddleware, prod=prod)
     app.add_middleware(AccessLogMiddleware)

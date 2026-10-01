@@ -1,16 +1,18 @@
 """A resume (schemas.ResumeDoc) as a file: PDF or DOCX.
 
 Both are single-column and plain on purpose, so applicant tracking systems
-read them in order: name, contact line, then each section's entries. An
-entry with a heading is an experience-style block (heading with dates on the
-right, then sub with place on the right, then its lines as bullets); an
-entry without a heading is plain rows (a skills section). **bold** in a line
-is bold.
+read them in order: name, contact line, then each section's entries. Within
+an entry: heading with dates on the right, sub with place on the right, the
+entry's lines as plain rows, then its bullets. **bold** in any text is bold,
+and in bullets every skill named in a skills section is bolded too
+(skill_terms, bold_skills), so a bullet's tools stand out the way the skills
+line names them.
 
-The PDF is ported from the owner's resume skill: Helvetica, letter size,
-stepping the font and margins down a fixed ladder until the resume fits one
-page. If even the smallest step overflows, the smallest is returned anyway
-(two pages beat none) and `pages` says so.
+The PDF is ported from the owner's resume skill (v2): Helvetica, letter
+size, stepping the font and margins down a fixed ladder until the resume fits
+one page. If even the smallest step overflows, the smallest is returned
+anyway (two pages beat none) and `pages` says so. The DOCX has the same
+content, order and bolding.
 """
 
 from __future__ import annotations
@@ -34,6 +36,65 @@ class Rendered:
     data: bytes
     pages: int
     font_size: float
+
+
+def skill_terms(doc: dict) -> set[str]:
+    """Skill names from the lines of every section whose title says "skill".
+    Items are split on commas and parentheses, after removing the label
+    ("**Languages:**", or "Languages:" unbolded);
+    "Git/GitHub" also yields "Git" and "GitHub", and "Microsoft Excel" also
+    yields "Excel"."""
+    terms: set[str] = set()
+    for section in doc.get("sections", []):
+        if "skill" not in section.get("title", "").lower():
+            continue
+        for entry in section.get("entries", []):
+            for line in entry.get("lines", []):
+                body = re.sub(r"\*\*.+?\*\*", "", line)
+                # A label written without bold ("Languages: Python") is a
+                # label too. The skill only ever bolded its labels; people's
+                # own resumes often don't.
+                body = re.sub(r"^\s*[A-Za-z][A-Za-z &/-]{0,30}:\s", "", body)
+                body = re.sub(r"[()]", ",", body)
+                for item in (i.strip() for i in body.split(",")):
+                    if not item:
+                        continue
+                    terms.add(item)
+                    if "/" in item:  # "Git/GitHub", "Microsoft Excel/Office"
+                        terms.update(p.strip() for p in item.split("/") if p.strip())
+    for term in list(terms):
+        if term.startswith("Microsoft "):
+            terms.add(term[len("Microsoft ") :])
+    return terms
+
+
+def bold_skills(text: str, terms: set[str]) -> str:
+    """Bold skill mentions in a bullet. Single words match case-sensitively,
+    multi-word phrases case-insensitively. A match directly followed by another
+    capitalized word that isn't a skill (e.g. "Claude Code") is left alone so
+    product names don't get half-bolded. Text already in **...** is untouched,
+    and adjacent bolds merge ("**AWS** **GovCloud**" -> "**AWS GovCloud**")."""
+    if not terms:
+        return text
+    ordered = sorted(terms, key=len, reverse=True)
+    alternatives = [f"(?i:{re.escape(t)})" if " " in t else re.escape(t) for t in ordered]
+    pattern = re.compile(r"(?<![\w.])(" + "|".join(alternatives) + r")(?![\w])")
+    lower_terms = {t.lower() for t in terms}
+
+    out = []
+    for i, segment in enumerate(re.split(r"(\*\*.+?\*\*)", text)):
+        if i % 2:  # already bold
+            out.append(segment)
+            continue
+
+        def repl(match, segment=segment):
+            following = re.match(r"\s+([A-Z][\w.+-]*)", segment[match.end() :])
+            if following and following.group(1).lower() not in lower_terms:
+                return match.group(0)
+            return f"**{match.group(0)}**"
+
+        out.append(pattern.sub(repl, segment))
+    return "".join(out).replace("** **", " ")
 
 
 def _md(text: str) -> str:
@@ -120,6 +181,7 @@ def _pdf_once(doc: dict, font: float, margin: float, lead: float) -> bytes:
         )
         return table
 
+    terms = skill_terms(doc)
     for section in doc.get("sections", []):
         story.append(Paragraph(_md(section["title"].upper()), style["section"]))
         story.append(
@@ -134,10 +196,11 @@ def _pdf_once(doc: dict, font: float, margin: float, lead: float) -> bytes:
             if entry.get("sub"):
                 block.append(row(entry["sub"], entry.get("sub_right", ""), style["sub"]))
             for line in entry.get("lines", []):
-                if entry.get("heading"):
-                    block.append(Paragraph(_md(line), style["bullet"], bulletText="•"))
-                else:
-                    block.append(Paragraph(_md(line), style["body"]))
+                block.append(Paragraph(_md(line), style["body"]))
+            for bullet in entry.get("bullets", []):
+                block.append(
+                    Paragraph(_md(bold_skills(bullet, terms)), style["bullet"], bulletText="•")
+                )
             block.append(Spacer(1, font * 0.3))
             story.append(KeepTogether(block))
     pdf.build(story)
@@ -199,6 +262,7 @@ def docx(doc: dict) -> Rendered:
         contact.alignment = WD_ALIGN_PARAGRAPH.CENTER
         runs(contact, "  |  ".join(doc["contact"]))
 
+    terms = skill_terms(doc)
     for block in doc.get("sections", []):
         heading = document.add_paragraph()
         heading.paragraph_format.space_before = Pt(8)
@@ -210,8 +274,9 @@ def docx(doc: dict) -> Rendered:
             if entry.get("sub"):
                 row(entry["sub"], entry.get("sub_right", ""), italic=True)
             for line in entry.get("lines", []):
-                style = "List Bullet" if entry.get("heading") else None
-                runs(document.add_paragraph(style=style), line)
+                runs(document.add_paragraph(), line)
+            for bullet in entry.get("bullets", []):
+                runs(document.add_paragraph(style="List Bullet"), bold_skills(bullet, terms))
     buf = io.BytesIO()
     document.save(buf)
     return Rendered(data=buf.getvalue(), pages=0, font_size=10.5)

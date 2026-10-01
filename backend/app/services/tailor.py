@@ -11,7 +11,7 @@ so honesty is enforced here, in code, not just asked for in the prompt:
   * every skill or tool named anywhere is in the skill inventory, or already
     in the base's own text, and the skills lines hold inventory items only;
   * the style rules hold: no em dashes, no banned filler phrases, no first
-    person.
+    person in bullets.
 
 A draft that breaks a rule is sent back once with the violations listed. If
 the second draft still breaks some, the offending parts are removed and the
@@ -69,6 +69,7 @@ def _doc_text(doc: dict) -> str:
         for entry in section.get("entries", []):
             parts += [entry.get(k, "") for k in ("heading", "right", "sub", "sub_right")]
             parts += entry.get("lines", [])
+            parts += entry.get("bullets", [])
     return "\n".join(p for p in parts if p)
 
 
@@ -127,7 +128,9 @@ def enforce(draft: dict, base: dict) -> tuple[dict, list[Violation]]:
     if list(draft.get("contact", [])) != out["contact"]:
         found.append(Violation("identity", "contact", "contact must be the base's, unchanged"))
 
-    def check_line(line: str, where: str, skills_line: bool) -> str | None:
+    def check_line(line: str, where: str, kind: str) -> str | None:
+        """kind: "skills" (a row of a skills section), "line" or "bullet"."""
+        skills_line = kind == "skills"
         if _EM_DASH.search(line):
             found.append(Violation("style", where, "em dash"))
             line = _EM_DASH.sub(", ", line)
@@ -148,7 +151,7 @@ def enforce(draft: dict, base: dict) -> tuple[dict, list[Violation]]:
             if pattern.search(line):
                 found.append(Violation("style", where, f"banned phrase '{pattern.pattern[2:-2]}'"))
                 return None
-        if _FIRST_PERSON.search(line):
+        if kind == "bullet" and _FIRST_PERSON.search(line):
             found.append(Violation("style", where, "first person"))
             return None
         new_numbers = _numbers(line) - base_numbers
@@ -161,7 +164,7 @@ def enforce(draft: dict, base: dict) -> tuple[dict, list[Violation]]:
         if unknown:
             found.append(Violation("skills", where, f"{unknown} not in the skill inventory"))
             return None
-        if len(line) > LONG_LINE:
+        if kind == "bullet" and len(line) > LONG_LINE:
             # Kept: too long is a style note for the retry, not a falsehood.
             found.append(Violation("length", where, f"{len(line)} characters; keep under 230"))
         return line
@@ -189,14 +192,18 @@ def enforce(draft: dict, base: dict) -> tuple[dict, list[Violation]]:
                         )
             else:
                 fixed = {"heading": "", "right": "", "sub": "", "sub_right": ""}
-            skills_line = not heading and _is_skills_section(base_section["title"])
-            lines = []
+            row_kind = "skills" if _is_skills_section(base_section["title"]) else "line"
+            lines, bullets = [], []
             for n, line in enumerate(entry.get("lines", [])):
-                kept = check_line(line, f"{where} line {n + 1}", skills_line)
+                kept = check_line(line, f"{where} line {n + 1}", row_kind)
                 if kept:
                     lines.append(kept)
-            if heading or lines:
-                entries.append({**fixed, "lines": lines})
+            for n, bullet in enumerate(entry.get("bullets", [])):
+                kept = check_line(bullet, f"{where} bullet {n + 1}", "bullet")
+                if kept:
+                    bullets.append(kept)
+            if heading or lines or bullets:
+                entries.append({**fixed, "lines": lines, "bullets": bullets})
         if entries:
             out["sections"].append({"title": base_section["title"], "entries": entries})
     return out, found
@@ -221,7 +228,7 @@ employers, team sizes or outcomes. Rewording is fine; re-scoping is not \
 "designed the data platform").
 - Keep name, contact, every entry's heading, right, sub and sub_right exactly as \
 in the base. Use only sections and entries that exist in the base.
-- Every number in a line must already appear in the base resume.
+- Every number in a line or bullet must already appear in the base resume.
 - Skills lines may list only items from skill_inventory. A skill the posting asks \
 for that the student does not have is a gap: put it in the report's gaps, never \
 on the resume. If the student might have it but the base does not show it, ask \
@@ -230,30 +237,66 @@ about it in the report's question instead of adding it.
 
 Keyword mirroring. Where a base fact is a true match for the posting, use the \
 posting's own words for it. Get each must-have keyword the student genuinely has \
-onto the page once, ideally in a line with context, not only in the skills list. \
-Do not stuff.
+onto the page once, ideally in a bullet with context, not only in the skills \
+list. Do not stuff.
 
-Lines. Action verb, then what was built or done, then scale or outcome, then the \
-tool where relevant. Lead each entry with its line most relevant to this posting; \
-each further line adds something new. Keep lines under about 220 characters.
+Bullets and lines. Each entry has bullets (bullet points: what was built or \
+done) and lines (plain rows without a bullet: a skills row like \
+"Languages: Python, SQL", a coursework or GPA row). Keep each where the base \
+has it: bullet points in bullets, plain rows in lines. Never move a bullet into \
+lines or a row into bullets.
 
-Ordering. Pick the section order and lead entries for the role type: for \
-software roles put skills and projects before experience; for data and analytics \
-roles lead with the most data-heavy projects and put SQL and Python first in the \
-skills; for AI and ML roles lead with model and LLM work; for cloud, DevOps and \
-security roles lead with infrastructure work and put the cloud line first; for \
-product, business analyst and consulting roles put experience before projects and \
-lead with leadership, analysis and stakeholder work; otherwise keep the base's \
-order. Keep only the 2 to 4 courses relevant to the role.
+Bullet writing. Action verb, then what was built or done, then scale or outcome, \
+then the tool where relevant. Lead each entry with the bullet most relevant to \
+this posting; each further bullet adds something new (scale, technical depth, \
+impact, collaboration), not a restatement. Keep bullets to one or two rendered \
+lines, about 110 to 220 characters. Numbers already in the base are gold: \
+surface the ones that matter for the role.
 
-Length. Aim for one full page: usually 12 to 15 lines across experience and \
-projects. When cutting, cut the least specific lines and the least relevant \
-entries first.
+Skill names in bullets. Skills named in the skills section are bolded \
+automatically wherever a bullet mentions them. When a bullet uses a listed \
+skill, spell it exactly as the skills section does (e.g. "PostgreSQL", not \
+"Postgres") so it is bolded. Never add ** around skills yourself.
 
-Style. No em dashes: use commas, colons or parentheses. No objective or summary \
-paragraph. No first person. Never use: passionate, results-driven, dynamic, \
-synergy, leverage, best-in-class, world-class, hard-working, detail-oriented, \
-team player, various, "a wide range of", "responsible for".
+Ordering by role type. The default section order is Education, Skills, \
+Experience, Projects, Leadership. Then:
+- Software, backend or full-stack: Education, Skills, Projects, Experience, \
+Leadership. Lead with the most engineering-heavy entries; skills rows in the \
+order languages, frameworks and data, cloud. Shrink non-technical roles to 1 or \
+2 bullets.
+- Data engineering, analytics or science: Education, Skills, Projects, \
+Experience, Leadership. Lead with the entries that show data at scale, \
+pipelines and schemas; SQL, Python, R and databases first in the skills; keep \
+statistics coursework. Shrink outreach and general-business bullets.
+- AI, ML or LLM: Education, Skills, Projects, Experience, Leadership. Lead with \
+model, prompt and evaluation work; move the cloud and AI skills row up.
+- Cloud, DevOps, security or government contracting: Education, Skills, \
+Projects, Experience, Leadership. Lead with infrastructure, compliance and \
+security work; cloud row first.
+- Product management, business analysis or consulting: Education, Skills, \
+Experience, Projects, Leadership. Lead with team leadership, analysis, \
+stakeholder and presentation work; business and tools row first. Shrink deep \
+infrastructure bullets to 1 or 2.
+- Finance, fintech or business operations: Education, Skills, Experience, \
+Leadership, Projects. Lead with financial modeling, budgets and treasury work; \
+business and tools row first, Excel prominent.
+- General internship, rotational or early-talent program: the default order, \
+leading with the strongest experience.
+Keep only the 2 to 4 courses relevant to the role. In project sub-lines that \
+list a tech stack, put the posting's named tools first.
+
+Length. Aim for one full page: usually about 12 to 15 bullets in total. When \
+over a page, cut in this order: the least specific entry (or the whole entry \
+for technical roles), documentation and version-control bullets, bullets that \
+describe exposure rather than output ("gained hands-on experience"), the least \
+relevant bullet of the least relevant entry, then irrelevant coursework.
+
+Style. No em dashes: use commas, colons or parentheses (hyphens in date ranges \
+are fine). No objective or summary paragraph. No first person ("I", "my") in \
+bullets. Never use: passionate, results-driven, dynamic, synergy, leverage, \
+leveraged, best-in-class, world-class, game-changer, thrilled, "excited to", \
+hard-working, hardworking, detail-oriented, team player, go-getter, various, \
+"a wide range of", "responsible for".
 
 The report: fit is one sentence, e.g. "Strong fit: 6 of 8 must-haves are direct \
 matches." changes lists the 3 to 5 most important moves. gaps lists the posting's \
@@ -279,9 +322,10 @@ city, links) as it appears.
 Leadership, and so on) becomes a section with its own title. Each job, \
 project, school or role becomes an entry: heading is the organization or project \
 name, right is its date range, sub is the title or degree, sub_right is the \
-place. Its bullet points become lines, one per bullet, worded as on the page.
-- A skills section's entries have no heading; each line is one row as written, \
-such as "Languages: Python, SQL".
+place. Its bullet points become bullets, one per bullet, worded as on the page. \
+Rows without a bullet (a GPA or coursework row) become lines.
+- A skills section's entries have no heading; each row is one line as written, \
+such as "Languages: Python, SQL", with its label and a colon first.
 - skill_inventory lists every skill, language, tool and technology the resume \
 names, once each, as written.
 - The text may be messy (broken lines, odd spacing): reassemble it faithfully.
@@ -300,8 +344,9 @@ def _entry_schema() -> dict:
             "sub": s,
             "sub_right": s,
             "lines": {"type": "array", "items": s, "maxItems": limits.RESUME_LINES_MAX},
+            "bullets": {"type": "array", "items": s, "maxItems": limits.RESUME_BULLETS_MAX},
         },
-        "required": ["heading", "right", "sub", "sub_right", "lines"],
+        "required": ["heading", "right", "sub", "sub_right", "lines", "bullets"],
         "additionalProperties": False,
     }
 
@@ -410,6 +455,9 @@ def _fit(model, answer: dict):
                  ("heading", "right", "sub", "sub_right")}  # fmt: skip
             e["lines"] = [str(x)[: limits.RESUME_LINE_MAX] for x in (entry.get("lines") or [])][
                 : limits.RESUME_LINES_MAX
+            ]
+            e["bullets"] = [str(x)[: limits.RESUME_LINE_MAX] for x in (entry.get("bullets") or [])][
+                : limits.RESUME_BULLETS_MAX
             ]
             entries.append(e)
         title = str(section.get("title") or "Section")[: limits.RESUME_TITLE_MAX]
@@ -549,8 +597,14 @@ def fake_answer(task: str, user: str) -> dict:
         for line in lines[2:]:
             if line.isupper() and len(line) <= 40:
                 sections.append({"title": line.title(), "entries": [_blank_entry()]})
-            elif sections and len(sections[-1]["entries"][0]["lines"]) < limits.RESUME_LINES_MAX:
-                sections[-1]["entries"][0]["lines"].append(line[: limits.RESUME_LINE_MAX])
+            elif sections:
+                entry = sections[-1]["entries"][0]
+                # "- did a thing" and "• did a thing" are bullets; anything else
+                # is a plain row.
+                if line[:1] in "-•*" and len(entry["bullets"]) < limits.RESUME_BULLETS_MAX:
+                    entry["bullets"].append(line[1:].strip()[: limits.RESUME_LINE_MAX])
+                elif line[:1] not in "-•*" and len(entry["lines"]) < limits.RESUME_LINES_MAX:
+                    entry["lines"].append(line[: limits.RESUME_LINE_MAX])
         return {
             "name": name,
             "contact": contact,
@@ -562,7 +616,9 @@ def fake_answer(task: str, user: str) -> dict:
         job = _between(user, "job_posting")
         inventory = {s.lower() for s in base.get("skill_inventory", [])}
         gaps = [s for s in resume_parse.find_skills(job) if s.lower() not in inventory]
-        company = re.search(r"^Company: (.+)$", job, re.M)
+        company = re.search(r"^Company: (.+)$", job, re.M) or re.search(
+            r"^Role: .+? at (.+)$", job, re.M
+        )
         return {
             "draft": {k: base.get(k) for k in ("name", "contact", "sections")},
             "report": {
@@ -577,4 +633,4 @@ def fake_answer(task: str, user: str) -> dict:
 
 
 def _blank_entry() -> dict:
-    return {"heading": "", "right": "", "sub": "", "sub_right": "", "lines": []}
+    return {"heading": "", "right": "", "sub": "", "sub_right": "", "lines": [], "bullets": []}

@@ -36,12 +36,14 @@ from app.schemas import (
     BaseResume,
     ResumeFullOut,
     ResumeListOut,
+    ResumePreviewIn,
     SavedResumeIn,
     SavedResumeUpdate,
     TailorIn,
     TailorOut,
     TailorReport,
     document,
+    stored_document,
 )
 from app.services import llm, postings, resume_render, resumes, tailor
 
@@ -91,7 +93,7 @@ def get_base(user: User = Depends(current_user), db: Session = Depends(get_db)):
     row = db.get(BaseResumeDoc, user.id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No base resume yet.")
-    return BaseResume.model_validate(row.doc)
+    return BaseResume.model_validate(stored_document(row.doc))
 
 
 @router.put("/resume/base", response_model=BaseResume)
@@ -154,7 +156,9 @@ def tailor_resume(
     if wait is not None:
         return _too_many("tailoring", wait)
     try:
-        result = tailor.tailor(BaseResume.model_validate(row.doc), job_text, posting_meta)
+        result = tailor.tailor(
+            BaseResume.model_validate(stored_document(row.doc)), job_text, posting_meta
+        )
     except (llm.LLMUnavailable, llm.LLMBadOutput) as exc:
         log.error("tailor failed", extra={"user_id": user.id, "error": str(exc)[:200]})
         raise _busy() from None
@@ -202,7 +206,7 @@ def full(resume: TailoredResume) -> ResumeFullOut:
         created_at=summary.created_at,
         updated_at=summary.updated_at,
         posting=summary.posting,
-        doc=resume.doc,
+        doc=stored_document(resume.doc),
     )
 
 
@@ -296,12 +300,51 @@ def download_resume(
     return download(_owned(db, resume_id, user.id), format)
 
 
-def download(resume: TailoredResume, format: str) -> Response:
-    """The resume as a file attachment, named after it."""
+def download(resume: TailoredResume, format: str, inline: bool = False) -> Response:
+    """The resume as a file named after it: an attachment to save, or inline
+    for a page to show."""
     from app.services.storage import attachment
 
-    rendered = resume_render.pdf(resume.doc) if format == "pdf" else resume_render.docx(resume.doc)
-    headers = {"Content-Disposition": attachment(file_name(resume.name, format))}
+    doc = stored_document(resume.doc)
+    rendered = resume_render.pdf(doc) if format == "pdf" else resume_render.docx(doc)
+    disposition = attachment(file_name(resume.name, format))
+    if inline:
+        disposition = disposition.replace("attachment;", "inline;", 1)
+    headers = {"Content-Disposition": disposition}
     if format == "pdf":
         headers["X-Resume-Pages"] = str(rendered.pages)
     return Response(content=rendered.data, media_type=_MEDIA[format], headers=headers)
+
+
+@router.get(
+    "/resumes/{resume_id}/preview",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def preview_resume(
+    resume_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+):
+    """The saved resume's PDF, to show in the page rather than download."""
+    return download(_owned(db, resume_id, user.id), "pdf", inline=True)
+
+
+@router.post(
+    "/resume/preview",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def preview_draft(body: ResumePreviewIn, user: User = Depends(current_user)):
+    """A PDF of a resume that is not saved: a tailored draft being edited.
+    Rendering costs a moment of CPU, so it is rate limited per person."""
+    wait = take(config.PREVIEW_RATE_LIMIT, ("resume-preview", str(user.id)))
+    if wait is not None:
+        return _too_many("previews", wait)
+    rendered = resume_render.pdf(document(body.doc))
+    return Response(
+        content=rendered.data,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'inline; filename="preview.pdf"',
+            "X-Resume-Pages": str(rendered.pages),
+        },
+    )

@@ -42,6 +42,8 @@ KEY_ALLOWED_IN = {("POST", "/profile/resume/presign")}
 FILE_ROUTES = {
     ("GET", "/admin/resume-files/{token}"),
     ("GET", "/resumes/{resume_id}/download"),
+    ("GET", "/resumes/{resume_id}/preview"),
+    ("POST", "/resume/preview"),
     ("GET", "/admin/users/{user_id}/resumes/{resume_id}/download"),
 }
 # The one route whose job is to hand a person's own resume text back to
@@ -231,6 +233,12 @@ def test_a_whole_session_leaks_nothing(client, monkeypatch):
         ("GET", "/admin/users/{user_id}/resumes/{resume_id}/download"): client.get(
             f"/admin/users/{my_id}/resumes/{saved_resume.json()['id']}/download", headers=me
         ),
+        ("GET", "/resumes/{resume_id}/preview"): client.get(
+            f"/resumes/{saved_resume.json()['id']}/preview", headers=me
+        ),
+        ("POST", "/resume/preview"): client.post(
+            "/resume/preview", json={"doc": resume_doc()}, headers=me
+        ),
         ("GET", "/resumes/{resume_id}/download"): client.get(
             f"/resumes/{saved_resume.json()['id']}/download?format=docx", headers=me
         ),
@@ -275,7 +283,8 @@ def test_a_whole_session_leaks_nothing(client, monkeypatch):
             assert r.content == b"", route
             continue
         if route in FILE_ROUTES:
-            assert r.headers["content-disposition"].startswith("attachment;"), route
+            disposition = r.headers["content-disposition"]
+            assert disposition.startswith(("attachment;", "inline;")), route
             continue
         assert r.headers["content-type"].startswith("application/json"), route
         for where, key, _ in _walk(r.json()):

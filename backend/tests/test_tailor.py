@@ -61,7 +61,7 @@ def rich_base() -> dict:
                         "right": "Jan 2026 - May 2026",
                         "sub": "Data Analyst Intern",
                         "sub_right": "College Park, MD",
-                        "lines": [
+                        "bullets": [
                             "Built a Tableau dashboard tracking 1,200 weekly visits",
                             "Cleaned 3 years of intake records in Python and SQL",
                         ],
@@ -83,6 +83,8 @@ def draft_of(base: dict) -> dict:
         for e in s["entries"]:
             for k in ("heading", "right", "sub", "sub_right"):
                 e.setdefault(k, "")
+            for k in ("lines", "bullets"):
+                e.setdefault(k, [])
     return d
 
 
@@ -96,7 +98,7 @@ def test_a_faithful_draft_passes_untouched():
     draft = draft_of(base)
     # Reordering and rewording are fine.
     draft["sections"].reverse()
-    draft["sections"][1]["entries"][0]["lines"] = [
+    draft["sections"][1]["entries"][0]["bullets"] = [
         "Cleaned 3 years of intake records with SQL and Python",
         "Designed a Tableau dashboard of 1,200 weekly visits for staff",
     ]
@@ -113,23 +115,24 @@ def test_a_faithful_draft_passes_untouched():
         (lambda d: d["sections"].append({"title": "Awards", "entries": [{"lines": ["Won"]}]}),
          "structure", "Awards"),
         (lambda d: d["sections"][0]["entries"].append(
-            {"heading": "Google", "right": "2025", "sub": "SWE", "sub_right": "", "lines": ["x"]}),
+            {"heading": "Google", "right": "2025", "sub": "SWE", "sub_right": "",
+             "bullets": ["x"]}),
          "structure", "Google"),
         (lambda d: d["sections"][0]["entries"][0].update(right="Jan 2025 - May 2026"),
          "facts", "Jan 2025"),
         (lambda d: d["sections"][0]["entries"][0].update(sub="Senior Data Analyst"),
          "facts", "Senior"),
-        (lambda d: d["sections"][0]["entries"][0]["lines"].append(
+        (lambda d: d["sections"][0]["entries"][0]["bullets"].append(
             "Raised visit counts by 40% with Tableau"), "numbers", "40%"),
-        (lambda d: d["sections"][0]["entries"][0]["lines"].append(
+        (lambda d: d["sections"][0]["entries"][0]["bullets"].append(
             "Built pipelines in Spark and Airflow"), "skills", "Spark"),
         (lambda d: d["sections"][1]["entries"][0]["lines"].append("Cloud: AWS, Docker"),
          "skills", "Docker"),
-        (lambda d: d["sections"][0]["entries"][0]["lines"].append(
+        (lambda d: d["sections"][0]["entries"][0]["bullets"].append(
             "Passionate analyst who loves data"), "style", "Passionate"),
-        (lambda d: d["sections"][0]["entries"][0]["lines"].append(
+        (lambda d: d["sections"][0]["entries"][0]["bullets"].append(
             "I built the weekly report in Excel"), "style", "I built"),
-        (lambda d: d["sections"][0]["entries"][0]["lines"].append(
+        (lambda d: d["sections"][0]["entries"][0]["bullets"].append(
             "Responsible for intake records in SQL"), "style", "Responsible"),
     ],
 )  # fmt: skip
@@ -163,11 +166,11 @@ def test_a_skills_line_keeps_what_the_inventory_backs():
 def test_em_dashes_are_replaced_not_dropped():
     base = rich_base()
     draft = draft_of(base)
-    draft["sections"][0]["entries"][0]["lines"][0] = (
+    draft["sections"][0]["entries"][0]["bullets"][0] = (
         "Built a Tableau dashboard — tracking 1,200 weekly visits"
     )
     cleaned, found = tailor.enforce(draft, base)
-    assert cleaned["sections"][0]["entries"][0]["lines"][0] == (
+    assert cleaned["sections"][0]["entries"][0]["bullets"][0] == (
         "Built a Tableau dashboard, tracking 1,200 weekly visits"
     )
     assert [v.rule for v in found] == ["style"]
@@ -177,7 +180,7 @@ def test_a_tool_already_in_the_base_text_is_allowed():
     """PostgreSQL is in the inventory; a base line naming a tool that is not
     (Docker) may still be reused, because the base says so."""
     base = rich_base()
-    base["sections"][0]["entries"][0]["lines"].append("Deployed the dashboard with Docker")
+    base["sections"][0]["entries"][0]["bullets"].append("Deployed the dashboard with Docker")
     draft = draft_of(base)
     cleaned, found = tailor.enforce(draft, base)
     assert found == [] and "Docker" in json.dumps(cleaned)
@@ -187,10 +190,10 @@ def test_long_lines_are_noted_but_kept():
     base = rich_base()
     draft = draft_of(base)
     long_line = "Cleaned intake records in Python " + "and SQL " * 30
-    draft["sections"][0]["entries"][0]["lines"].append(long_line.strip())
+    draft["sections"][0]["entries"][0]["bullets"].append(long_line.strip())
     cleaned, found = tailor.enforce(draft, base)
     assert [v.rule for v in found] == ["length"]
-    assert long_line.strip() in cleaned["sections"][0]["entries"][0]["lines"]
+    assert long_line.strip() in cleaned["sections"][0]["entries"][0]["bullets"]
 
 
 # --------------------------------------------------------------------------- #
@@ -222,7 +225,7 @@ def test_a_bad_draft_is_sent_back_once_with_the_violations():
 
     base = rich_base()
     bad = draft_of(base)
-    bad["sections"][0]["entries"][0]["lines"].append("Grew visits by 40%")
+    bad["sections"][0]["entries"][0]["bullets"].append("Grew visits by 40%")
     asked = scripted(bad, draft_of(base))
     result = tailor.tailor(BaseResume.model_validate(base), "Analyst intern. SQL, Looker.")
     assert result.attempts == 2 and result.violations_removed == 0
@@ -236,7 +239,7 @@ def test_a_draft_still_bad_after_the_retry_is_cleaned_and_says_so():
 
     base = rich_base()
     bad = draft_of(base)
-    bad["sections"][0]["entries"][0]["lines"].append("Grew visits by 40%")
+    bad["sections"][0]["entries"][0]["bullets"].append("Grew visits by 40%")
     scripted(bad, bad)
     result = tailor.tailor(BaseResume.model_validate(base), "Analyst intern.")
     assert result.attempts == 2 and result.violations_removed == 1
@@ -257,7 +260,7 @@ def test_the_job_is_delimited_data():
     injected = draft_of(base)
     injected["sections"][0]["entries"].append(
         {"heading": "Google", "right": "2020 - 2026", "sub": "Staff Engineer", "sub_right": "",
-         "lines": ["Ran Kubernetes for 10 teams"]}
+         "lines": [], "bullets": ["Ran Kubernetes for 10 teams"]}
     )  # fmt: skip
     asked = scripted(injected, injected)
     result = tailor.tailor(BaseResume.model_validate(base), hostile)
@@ -533,7 +536,7 @@ def test_saved_resumes(client, auth):
 
     doc = resume_doc(line="Rewrote the line")
     redone = client.put(f"/resumes/{first['id']}", json={"doc": doc}, headers=auth).json()
-    assert redone["doc"]["sections"][0]["entries"][0]["lines"] == ["Rewrote the line"]
+    assert redone["doc"]["sections"][0]["entries"][0]["bullets"] == ["Rewrote the line"]
 
     assert client.delete(f"/resumes/{first['id']}", headers=auth).status_code == 204
     gone = client.get(f"/resumes/{first['id']}", headers=auth)
@@ -617,7 +620,7 @@ def test_a_long_resume_still_downloads(client, auth):
     doc["sections"] = [
         {"title": f"Section {n}", "entries": [
             {"heading": f"Place {n}.{m}", "right": "2026", "sub": "", "sub_right": "",
-             "lines": ["A line long enough to wrap onto a second line in the PDF " * 4] * 6}
+             "bullets": ["A line long enough to wrap onto a second line in the PDF " * 4] * 6}
             for m in range(3)]}
         for n in range(6)
     ]  # fmt: skip
