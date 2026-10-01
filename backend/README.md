@@ -289,6 +289,7 @@ All have defaults. The ones you are likely to touch:
 | `TAILOR_MODEL_ID` | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Bedrock inference profile |
 | `LLM_TIMEOUT_S` / `LLM_MAX_TOKENS` | `60` / `8000` | Per model call |
 | `TAILOR_RATE_LIMIT` / `EXTRACT_RATE_LIMIT` | `10/day` / `5/day` | Per person |
+| `PREVIEW_RATE_LIMIT` | `60/hour` | Draft previews per person |
 
 Secret-bearing values (`DATABASE_URL`, `JWT_SECRET`, the Cognito ids) go
 through `services/secrets.get_secret()`: a plain environment variable by
@@ -344,7 +345,8 @@ GET    /resume/base              PUT  /resume/base
 POST   /tailor                   -> a tailored draft and a report (not saved)
 GET    /resumes                  POST /resumes
 GET    /resumes/{id}             PUT  /resumes/{id}           DELETE /resumes/{id}
-GET    /resumes/{id}/download?format=pdf|docx
+GET    /resumes/{id}/download?format=pdf|docx      GET /resumes/{id}/preview
+POST   /resume/preview           -> inline PDF of an unsaved draft
 ```
 
 A posting's id is `"{source}:{source_id}"`, for example
@@ -408,11 +410,15 @@ Each person works from their own resume, as data. `POST /resume/base/extract`
 drafts one from the text of their uploaded PDF (409 `Upload your resume
 first.` without one); they correct it and `PUT /resume/base`. That saved base
 resume, a `ResumeDoc` (`name`, `contact`, `sections` of `entries` with
-`heading`, `right`, `sub`, `sub_right`, `lines`) plus a `skill_inventory`, is
-the only thing tailoring draws from. Bounds: name 120 characters; 8 contact
-items of 200; 12 sections, titled in 80; 20 entries per section; heading,
-right, sub and sub_right 200 each; 12 lines per entry of 300 each; 200
-inventory items of 80.
+`heading`, `right`, `sub`, `sub_right`, `lines` and `bullets`) plus a
+`skill_inventory`, is the only thing tailoring draws from. `bullets` are the
+bullet points; `lines` are plain rows without a bullet (a skills row such as
+"Languages: Python, SQL", a coursework or GPA row). Both default to empty.
+Bounds: name 120 characters; 8 contact items of 200; 12 sections, titled in
+80; 20 entries per section; heading, right, sub and sub_right 200 each; 12
+lines and 12 bullets per entry, 300 characters each; 200 inventory items of
+80. A document saved before entries had `bullets` reads back the way it used
+to render: an entry with a heading has its lines as bullets.
 
 `POST /tailor` takes exactly one of `posting_id` or `job_text` (up to 20,000
 characters) and returns `{"draft", "report": {"fit", "changes", "gaps",
@@ -424,10 +430,16 @@ tailors better.
 
 The model writes; `services/tailor.py` decides what may stand. Name,
 contact, sections, entries, dates, titles and places must be the base's;
-every number in a line must appear in the base; every skill or tool named
-must be in the inventory or already in the base's text; skills lines hold
-inventory items only; and the owner's style rules hold (no em dashes, no
-filler like "results-driven" or "responsible for", no first person). A draft
+every number in a line or bullet must appear in the base; every skill or tool
+named must be in the inventory or already in the base's text; rows of a
+skills section hold inventory items only; and the owner's style rules (from
+version 2 of the resume skill) hold: no em dashes, none of its banned filler
+("results-driven", "leveraged", "go-getter", "responsible for" and the rest),
+no first person in bullets, and a bullet over 230 characters is sent back to
+be tightened (but not removed). The prompt asks for bullet points in
+`bullets` and plain rows in `lines`, skills spelled as the skills section
+spells them, about 12 to 15 bullets for one page, and follows the skill's
+role-type ordering and cut order, generalized. A draft
 that breaks a rule is sent back once with the violations listed; whatever
 still breaks one is removed, and the report says how many. The job text is
 untrusted: it is passed as delimited data the model is told not to follow,
@@ -443,11 +455,22 @@ production) answers deterministically without AWS. Rate limits are per
 person: `TAILOR_RATE_LIMIT` and `EXTRACT_RATE_LIMIT`, counted when the model
 is about to be called.
 
-`GET /resumes/{id}/download?format=pdf|docx` renders the resume: the PDF is
-the owner's resume skill's single-column Helvetica layout, stepping font and
-margins down until it fits one page (`X-Resume-Pages` says if it could not);
-the DOCX is the same content in the same order, single column, for
-applicant tracking systems. The file is named after the resume.
+`GET /resumes/{id}/download?format=pdf|docx` renders the resume, named after
+it. The PDF is the resume skill's (version 2) single-column Helvetica layout,
+stepping font and margins down until it fits one page (`X-Resume-Pages` says
+if it could not). Inside an entry: heading row, sub row, lines, then bullets.
+Every skill named in a skills section is bolded where a bullet mentions it
+(`skill_terms`, `bold_skills` in `services/resume_render.py`: single words
+match case-sensitively, phrases case-insensitively, a skill directly followed
+by a capitalized non-skill word is left alone, adjacent bolds merge). The
+DOCX has the same content, order and bold runs, bullets in a bulleted style,
+single column, for applicant tracking systems.
+
+`GET /resumes/{id}/preview` is the same PDF with `Content-Disposition:
+inline`, for showing in the page, and `POST /resume/preview` with
+`{"doc": ResumeDoc}` renders an unsaved draft the same way
+(`PREVIEW_RATE_LIMIT`, 60 an hour per person). CORS exposes
+`Content-Disposition` and `X-Resume-Pages`.
 
 The production task role needs, besides what it already has:
 
