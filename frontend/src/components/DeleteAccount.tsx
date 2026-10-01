@@ -6,7 +6,7 @@
 // this site has no password to ask for).
 import { useState, type FormEvent } from "react";
 import { deleteAccount } from "@/lib/api";
-import { clearLocalState, leaveNotice, signOutDestination } from "@/lib/auth";
+import { clearLocalState, leaveNotice, markLeaving, signOutDestination } from "@/lib/auth";
 import { AUTH_MODE } from "@/lib/config";
 
 const COGNITO = AUTH_MODE === "cognito";
@@ -29,6 +29,7 @@ function DeleteForm({ onCancel }: { onCancel: () => void }) {
     setError(null);
     try {
       await deleteAccount(COGNITO ? undefined : typed);
+      markLeaving();
       clearLocalState();
       // Cognito mode leaves by way of Cognito's sign-out, which can't carry a
       // query string back, so the message waits in this tab instead.

@@ -161,6 +161,16 @@ export function refreshSession(): Promise<boolean> {
 
 // ---------- leaving ----------
 
+let leaving = false;
+
+/** This page is about to be replaced by a full navigation (deleting the
+ *  account, which signs out by way of Cognito). Until it is, the sign-in
+ *  guard stays put: a client-side jump to /login in the meantime would show,
+ *  and use up, the one-time notice before the real page load arrives. */
+export function markLeaving() {
+  leaving = true;
+}
+
 /** A message for the sign-in page to show once (it survives the trip through
  *  Cognito's sign-out, which a query string on the sign-out URL would not). */
 export function leaveNotice(notice: "deleted") {
@@ -232,7 +242,7 @@ export function useRequireAuth(): boolean {
   const state = useAuthState();
   const router = useRouter();
   useEffect(() => {
-    if (state !== "out") return;
+    if (state !== "out" || leaving) return;
     // Cognito mode: come back here after signing in.
     if (AUTH_MODE === "cognito") rememberReturnTo(window.location.pathname + window.location.search);
     router.replace("/login");
