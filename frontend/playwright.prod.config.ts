@@ -27,7 +27,8 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : [["list"]],
   timeout: 90_000,
   expect: { timeout: process.env.CI ? 15_000 : 10_000 },
-  use: { trace: "on-first-retry" },
+  // Full Chromium, for its PDF viewer: see playwright.config.ts.
+  use: { trace: "on-first-retry", channel: "chromium" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     {

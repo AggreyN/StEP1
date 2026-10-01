@@ -31,6 +31,9 @@ test("the Users tab lists everyone, searches, and loads more", async ({ page }) 
   // search by name, by school, by major; it lands in the URL and survives a reload
   await page.getByTestId("people-search").fill("towson");
   await expect(page).toHaveURL(/q=towson/);
+  // wait for the filtered list itself, not just the address, before counting
+  await expect(page.getByTestId("people-total")).not.toHaveText("25 people");
+  await expect(rows.first()).toContainText("Towson University");
   const towson = await rows.count();
   expect(towson).toBeGreaterThan(0);
   for (const row of await rows.all()) await expect(row).toContainText("Towson University");
@@ -87,6 +90,8 @@ test("the uploaded resume can be downloaded; someone without one says so", async
   await signInDemo(page);
   await page.goto("/admin?tab=users");
   await page.getByTestId("people-search").fill("demo@umd.edu");
+  // click only once the search has narrowed the list, not mid-update
+  await expect(page.getByTestId("person-row")).toHaveCount(1);
   await page.getByTestId("person-row").first().click();
   await expect(page.getByRole("region", { name: "Uploaded resume" })).toContainText("resume.pdf");
   const download = page.waitForEvent("download");

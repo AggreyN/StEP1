@@ -20,6 +20,10 @@ export default defineConfig({
     // Local runs don't retry, so keep the trace of any failure: an
     // intermittent one is only diagnosable if it left something behind.
     trace: "retain-on-failure",
+    // Full Chromium rather than the stripped-down headless shell: the resume
+    // preview is a PDF in an iframe, and only the full browser has the PDF
+    // viewer (the shell turns each preview into a download instead).
+    channel: "chromium",
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile\.spec\.ts/ },
