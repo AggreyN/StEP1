@@ -441,6 +441,7 @@ style-src 'self';
 img-src 'self' data:;
 font-src 'self';
 connect-src 'self' https:;
+frame-src blob:;
 object-src 'none';
 frame-ancestors 'none';
 base-uri 'self';
@@ -468,6 +469,11 @@ What had to be allowed, and why:
   load but never become interactive. There is no `'unsafe-eval'` in
   production.
 - **Nothing for styles.** All styling is in the site's stylesheet.
+- **`blob:` for frames, and nothing else in frames.** The resume preview
+  fetches the PDF with the sign-in token and shows it in an `<iframe>`
+  pointed at a `blob:` URL. That is the only frame on the site, so
+  `frame-src` is `blob:` alone (not even `'self'`), and `object-src` stays
+  `'none'`.
 - **Nothing for the Cognito redirect.** Going to Cognito and coming back are
   navigations, which a Content-Security-Policy does not govern. Only the
   token exchange is a request made by the page, hence the Cognito domain in

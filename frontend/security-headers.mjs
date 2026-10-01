@@ -73,6 +73,10 @@ export function contentSecurityPolicy({ dev = false, connect, meta = false }) {
     "font-src": ["'self'"],
     // Dev adds the hot-reload websocket.
     "connect-src": ["'self'", ...connect, ...(dev ? ["ws:"] : [])],
+    // The resume preview shows a PDF the page fetched (with the sign-in
+    // token) in an <iframe> pointed at a blob: URL. That is the only thing
+    // framed, so frames may be blob: and nothing else, not even 'self'.
+    "frame-src": ["blob:"],
     "object-src": ["'none'"],
     // Signing in with Cognito leaves the site by navigation, which a
     // Content-Security-Policy does not govern; nothing is needed for it here.

@@ -108,7 +108,7 @@ test.describe("what the host sends", () => {
     const csp = expected.find((h) => h.key === "Content-Security-Policy")!.value;
     expect(csp).toBe(
       "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; img-src 'self' data:; " +
-        "font-src 'self'; connect-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        "font-src 'self'; connect-src 'self' https:; frame-src blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     );
     for (const p of ["/", "/login", "/about", "/application?id=12", "/icon.svg", "/no-such-page"]) {
       const res = await request.get(p, { maxRedirects: 0 });
