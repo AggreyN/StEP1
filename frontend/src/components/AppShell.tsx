@@ -26,12 +26,20 @@ export function Wordmark() {
   );
 }
 
-export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+export function AppShell({
+  children,
+  wide = false,
+}: {
+  children: ReactNode;
+  /** true: a wide page everywhere. "xl": the usual width, widening on very
+   *  wide screens only, for the resume editor and its preview side by side. */
+  wide?: boolean | "xl";
+}) {
   const path = usePathname();
   const router = useRouter();
   const under = (href: string) => path === href || path.startsWith(href + "/");
   const active = (href: string) => (href === "/" ? path === "/" : under(href) || (ALSO[href] ?? []).some(under));
-  const width = wide ? "max-w-6xl" : "max-w-3xl";
+  const width = wide === "xl" ? "max-w-3xl xl:max-w-[1360px]" : wide ? "max-w-6xl" : "max-w-3xl";
   // The owner's Admin link, desktop header only. On a phone it sits on the
   // Profile page instead, so the tab bar keeps five items.
   const me = useMe();

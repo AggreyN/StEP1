@@ -9,6 +9,7 @@ import type { ResumeDoc } from "@/lib/types";
 import { Button, ErrorNote } from "../ui";
 import { DownloadButtons } from "./DownloadButtons";
 import { ResumeEditor, resumeProblem, tidy } from "./ResumeEditor";
+import { PreviewButton, WithPreview, type PreviewSource } from "./ResumePreview";
 
 export const NAME_MAX = 80;
 
@@ -24,6 +25,8 @@ export function TailoredEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
+  // bumped on every save, so the preview of the saved copy is fetched again
+  const [version, setVersion] = useState(0);
   const saving = useRef<Promise<number | null> | null>(null);
 
   useEffect(() => {
@@ -58,6 +61,7 @@ export function TailoredEditor({
         setDoc(saved.doc ?? clean);
         setDirty(false);
         setJustSaved(true);
+        setVersion((v) => v + 1);
         return saved.id;
       } catch (e) {
         setError(e instanceof Error ? e.message : "Couldn't save.");
@@ -70,60 +74,66 @@ export function TailoredEditor({
     return saving.current;
   }
 
+  // Unsaved text is previewed as typed; a saved resume with no changes, as saved.
+  const source: PreviewSource = dirty || id === null ? { kind: "draft", doc } : { kind: "saved", id, version };
+
   return (
-    <div className="space-y-4">
-      <div className="rounded-card border border-line bg-surface p-3.5 sm:p-5">
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium">Name for this resume</span>
-          <input
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              setDirty(true);
-              setJustSaved(false);
-            }}
-            aria-invalid={nameProblem ? true : undefined}
-            aria-describedby="resume-name-hint"
-            data-testid="resume-name"
-            className="h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-[15px]"
-          />
-          <span id="resume-name-hint" className={`mt-1 block font-mono text-[12px] ${nameProblem ? "text-danger" : "text-faint"}`}>
-            {nameProblem ?? `${trimmed.length} of ${NAME_MAX} characters. Only you see this name.`}
-          </span>
-        </label>
-      </div>
-
-      <ResumeEditor
-        value={doc}
-        onChange={(v) => {
-          setDoc(v);
-          setDirty(true);
-          setJustSaved(false);
-        }}
-      />
-
-      <div className="sticky bottom-14 z-10 -mx-4 space-y-2 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur sm:bottom-0">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted" role="status" data-testid="tailored-status">
-            {dirty ? (id === null ? "Not saved yet." : "Unsaved changes.") : justSaved ? "Saved." : "Up to date."}
-            {!dirty && id !== null && (
-              <>
-                {" "}
-                <Link href="/resumes" className="font-medium text-accent-text underline underline-offset-2">
-                  Saved resumes
-                </Link>
-              </>
-            )}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <DownloadButtons prepare={save} name={trimmed || "resume"} disabled={busy} />
-            <Button variant="primary" onClick={() => void save()} busy={busy} disabled={!dirty || !!nameProblem} data-testid="save-tailored">
-              {busy ? "Saving…" : "Save"}
-            </Button>
-          </div>
+    <WithPreview source={source}>
+      <div className="space-y-4">
+        <div className="rounded-card border border-line bg-surface p-3.5 sm:p-5">
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">Name for this resume</span>
+            <input
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setDirty(true);
+                setJustSaved(false);
+              }}
+              aria-invalid={nameProblem ? true : undefined}
+              aria-describedby="resume-name-hint"
+              data-testid="resume-name"
+              className="h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-[15px]"
+            />
+            <span id="resume-name-hint" className={`mt-1 block font-mono text-[12px] ${nameProblem ? "text-danger" : "text-faint"}`}>
+              {nameProblem ?? `${trimmed.length} of ${NAME_MAX} characters. Only you see this name.`}
+            </span>
+          </label>
         </div>
-        {error && <ErrorNote>{error}</ErrorNote>}
+
+        <ResumeEditor
+          value={doc}
+          onChange={(v) => {
+            setDoc(v);
+            setDirty(true);
+            setJustSaved(false);
+          }}
+        />
+
+        <div className="sticky bottom-14 z-10 -mx-4 space-y-2 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur sm:bottom-0">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted" role="status" data-testid="tailored-status">
+              {dirty ? (id === null ? "Not saved yet." : "Unsaved changes.") : justSaved ? "Saved." : "Up to date."}
+              {!dirty && id !== null && (
+                <>
+                  {" "}
+                  <Link href="/resumes" className="font-medium text-accent-text underline underline-offset-2">
+                    Saved resumes
+                  </Link>
+                </>
+              )}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <PreviewButton source={source} />
+              <DownloadButtons prepare={save} name={trimmed || "resume"} disabled={busy} />
+              <Button variant="primary" onClick={() => void save()} busy={busy} disabled={!dirty || !!nameProblem} data-testid="save-tailored">
+                {busy ? "Saving…" : "Save"}
+              </Button>
+            </div>
+          </div>
+          {error && <ErrorNote>{error}</ErrorNote>}
+        </div>
       </div>
-    </div>
+    </WithPreview>
   );
 }

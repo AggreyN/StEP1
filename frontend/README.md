@@ -95,6 +95,9 @@ What the suites cover:
 | `admin-users` | the admin's Users tab: list, search, load more, a person's page, their resume download, 404 for others |
 | `listings` | Looking for, the kind filter in the URL, the New grad tag, source labels, credit for every list |
 | `resumes` | base resume, tailoring for a posting and for pasted text, saving, downloads, rename, delete, 409, 429, 503, keyboard, axe |
+| `resume-bullets` | lines and bullets as separate lists and fields, the 230-character hint, the 300 and 12 limits, keyboard reordering with focus following |
+| `resume-preview` | the live preview beside the editor, its one-second wait and two-second spacing, the two-page warning, saved copies, a paused preview on 429, the phone dialog, axe both themes |
+| `prose-wide` | About and Privacy in two columns at 1280, 1440 and 1920 and one column below 1024, axe both themes |
 | `a11y` | axe on every screen and dialog, light and dark, desktop and 375px |
 | `keyboard` | ranking interests, and save, apply, advance, with the keyboard alone |
 | `mobile` | no horizontal scroll at 375px |
@@ -397,8 +400,32 @@ in step with the sources the API reads.
 - `/resumes`: saved resumes. Open (`/resumes/edit?id=`), rename in place,
   download, delete with a confirm.
 - The **editor** is shared by the base and tailored resumes: name, contact
-  lines, sections, entries and bullets, each added, removed and moved with
-  buttons (never drag only), with quiet hints when a line runs long.
+  lines, sections and entries, each added, removed and moved with buttons
+  (never drag only). Each entry has two lists. **Lines** are plain rows with
+  no bullet, such as a skills row (`Languages: Python, SQL`) or coursework.
+  **Bullets** are bullet points: at most 12 per entry and 300 characters
+  each (the editor stops there), with a hint from 230. In the file, an
+  entry is its heading row, its sub row, then its lines, then its bullets.
+  `**text**` is bold; skill names from any section whose title contains
+  "skill" are bolded in bullets by the server, so nobody types stars around
+  them. Moving an item keeps focus on the same button of that item, so
+  Enter or Space again keeps moving it.
+- The **preview** shows the resume as the PDF will look. From 1280px wide
+  it sits beside the editor and stays in view; narrower screens get a
+  Preview button that opens it in a dialog, and nothing is fetched until
+  then. Unsaved text goes to `POST /resume/preview` (`{"doc": ...}`); a
+  saved resume with no unsaved changes comes from
+  `GET /resumes/{id}/preview`. Both answer with an inline PDF and
+  `X-Resume-Pages`, shown as "1 page" or "2 pages, cut something". The API
+  allows 60 previews an hour per person, so a preview is only requested
+  after a second without typing, never sooner than two seconds after the
+  last one, and never while one is out. On a 429 the last preview stays,
+  the panel says previews are paused (in the API's words), and they resume
+  when `Retry-After` says, or on "Try a preview now". Editing and saving
+  are never held up. The PDF is fetched with the sign-in token and shown in
+  an `<iframe>` from a `blob:` URL, which is why `frame-src` allows `blob:`
+  (see Security). Across origins the API must expose `X-Resume-Pages` in
+  `Access-Control-Expose-Headers`, or the page count is left out.
 - **Downloads** (`GET /resumes/{id}/download?format=pdf|docx`) are fetched
   with the sign-in token, turned into a file in the browser and saved under
   the name in the response's `Content-Disposition`. Across origins a browser
@@ -715,7 +742,8 @@ codes, headers and bodies as the real API.
 | File | What it is |
 |---|---|
 | `feed.json` | 52 internships across all 14 roles, scores 22 to 95, two of them undated, plus 6 new grad roles; a few come from the newer lists and one from a list the app doesn't know. `anchor` is the day the dates were written against; the mock shifts them so they stay relative to today |
-| `base-resume.json` | a fictional student's base resume (example.edu address, 555 phone number) |
+| `base-resume.json` | a fictional student's base resume (example.edu address, 555 phone number), with coursework and skills as lines and the rest as bullets |
+| `pdf.ts` | a small real PDF of a resume for the preview and the PDF download: a rough layout in Helvetica whose page count is what `X-Resume-Pages` reports |
 | `tailor.json` | the canned tailoring answers, for a posting and for pasted text; tailoring takes two seconds |
 | `admin-users.json` | twenty-four fictional people for the admin's Users tab |
 | `reviews.json` | twelve reviews for the admin page |
@@ -737,7 +765,7 @@ Switches for tests, set in `localStorage`:
 | `step1.mock.fail = "POST /saved"` | the next matching request fails once with a 500 |
 | `step1.mock.fail = "429 POST /auth/login"` | the same, with a chosen status; 429 includes `Retry-After` |
 | `step1.mock.fail = "always GET /stats"` | keeps failing until the key is removed |
-| `step1.mock.fail = "429 POST /tailor"` | 429, 409 and 503 on `/tailor`, `/reviews` and `/resume/base/extract` use those routes' own messages |
+| `step1.mock.fail = "429 POST /tailor"` | 429, 409 and 503 on `/tailor`, `/reviews` and `/resume/base/extract` use those routes' own messages, as does 429 on the two preview routes |
 
 Two file names change what the mock's upload returns: a name containing
 `scan` comes back as an image-only PDF (`needs_ocr`), and one containing

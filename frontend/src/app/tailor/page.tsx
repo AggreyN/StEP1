@@ -67,7 +67,7 @@ function Tailor() {
   const [jobText, setJobText] = useState("");
   const [running, setRunning] = useState<{ startedAt: number } | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const [result, setResult] = useState<{ result: TailorResult; postingId?: string } | null>(null);
+  const [result, setResult] = useState<{ result: TailorResult; postingId?: string; titleOnly: boolean } | null>(null);
   const [problem, setProblem] = useState<{ message: string; needsBase: boolean } | null>(null);
   const lastAsk = useRef<Ask | null>(null);
 
@@ -81,7 +81,11 @@ function Tailor() {
       try {
         const out = await tailorResume(ask);
         // A description pasted for a posting is still saved against that posting.
-        setResult({ result: out, postingId: "posting_id" in ask ? ask.posting_id : postingId ?? undefined });
+        setResult({
+          result: out,
+          postingId: "posting_id" in ask ? ask.posting_id : postingId ?? undefined,
+          titleOnly: "posting_id" in ask,
+        });
       } catch (e) {
         setProblem({
           message: e instanceof Error ? e.message : "Couldn't tailor your resume.",
@@ -131,7 +135,7 @@ function Tailor() {
   const showForm = !result && !running;
 
   return (
-    <AppShell>
+    <AppShell wide={result ? "xl" : false}>
       <h1 className="text-xl font-semibold tracking-tight">Tailor your resume</h1>
       <p className="mt-1 max-w-prose text-sm text-muted">
         A draft of your base resume, reworked for one job. It only uses what is in your{" "}
@@ -230,7 +234,7 @@ function Tailor() {
 
       {result && (
         <div className="mt-4 space-y-4">
-          {result.postingId && lastAsk.current && "posting_id" in lastAsk.current && (
+          {result.postingId && result.titleOnly && (
             <p className="rounded-control bg-accent-soft px-3 py-2 text-sm text-accent-text" data-testid="title-only-note">
               This draft was made from the job title only. For a sharper one, paste the full description and tailor again.
             </p>

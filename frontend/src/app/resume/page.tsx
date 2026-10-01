@@ -7,6 +7,7 @@ import { useRequireAuth } from "@/lib/auth";
 import type { BaseResume } from "@/lib/types";
 import { AppShell } from "@/components/AppShell";
 import { ResumeEditor, resumeProblem, tidy } from "@/components/resume/ResumeEditor";
+import { PreviewButton, WithPreview } from "@/components/resume/ResumePreview";
 import { Button, ErrorNote, Spinner } from "@/components/ui";
 
 type Loaded = { base: BaseResume | null; hasUpload: boolean };
@@ -83,7 +84,7 @@ export default function BaseResumePage() {
   if (!authed) return null;
 
   return (
-    <AppShell>
+    <AppShell wide={draft ? "xl" : false}>
       <h1 className="text-xl font-semibold tracking-tight">Your base resume</h1>
       <p className="mt-1 max-w-prose text-sm text-muted">
         Every tailored resume is built from this one. Keep it complete and accurate: tailoring chooses and rewords
@@ -127,32 +128,35 @@ export default function BaseResumePage() {
           )}
         </div>
       ) : (
-        <div className="mt-4 space-y-4">
-          <ResumeEditor
-            value={draft}
-            withSkills
-            onChange={(v) => {
-              setDraft(v);
-              setDirty(true);
-            }}
-          />
-          <div className="sticky bottom-14 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur sm:bottom-0">
-            <p className="text-sm text-muted" role="status" data-testid="base-status">
-              {dirty ? "Unsaved changes." : savedAt ? "Saved." : loaded.base ? "Up to date." : ""}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {loaded.base && !dirty && (
-                <Link href="/tailor" className="text-sm font-medium text-accent-text underline underline-offset-2">
-                  Tailor a resume
-                </Link>
-              )}
-              <Button variant="primary" onClick={save} busy={busy === "save"} disabled={!dirty} data-testid="save-base">
-                {busy === "save" ? "Saving…" : "Save base resume"}
-              </Button>
+        <WithPreview source={{ kind: "draft", doc: draft }}>
+          <div className="mt-4 space-y-4">
+            <ResumeEditor
+              value={draft}
+              withSkills
+              onChange={(v) => {
+                setDraft(v);
+                setDirty(true);
+              }}
+            />
+            <div className="sticky bottom-14 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur sm:bottom-0">
+              <p className="text-sm text-muted" role="status" data-testid="base-status">
+                {dirty ? "Unsaved changes." : savedAt ? "Saved." : loaded.base ? "Up to date." : ""}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <PreviewButton source={{ kind: "draft", doc: draft }} />
+                {loaded.base && !dirty && (
+                  <Link href="/tailor" className="text-sm font-medium text-accent-text underline underline-offset-2">
+                    Tailor a resume
+                  </Link>
+                )}
+                <Button variant="primary" onClick={save} busy={busy === "save"} disabled={!dirty} data-testid="save-base">
+                  {busy === "save" ? "Saving…" : "Save base resume"}
+                </Button>
+              </div>
             </div>
+            {error && <ErrorNote>{error}</ErrorNote>}
           </div>
-          {error && <ErrorNote>{error}</ErrorNote>}
-        </div>
+        </WithPreview>
       )}
     </AppShell>
   );

@@ -39,7 +39,7 @@ function EditResume() {
   const error = !id ? "This link doesn't say which resume to open." : failure?.id === id ? failure.message : null;
 
   return (
-    <AppShell>
+    <AppShell wide={resume ? "xl" : false}>
       <Link href="/resumes" className="mb-3 inline-block text-sm text-muted hover:text-fg">
         ← Saved resumes
       </Link>

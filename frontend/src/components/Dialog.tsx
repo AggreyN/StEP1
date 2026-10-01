@@ -3,7 +3,8 @@
 // keyboard work: focus stays inside while it is open, Esc closes it, and
 // focus returns to whatever opened it when it closes. Focus starts on the
 // element marked data-autofocus, or on the first control if there is none.
-// `sheet` renders as a bottom sheet, used for the mobile filter panel.
+// `sheet` renders as a bottom sheet, used for the mobile filter panel;
+// `wide` is a larger box, used for the resume preview.
 import { useEffect, useRef, type ReactNode } from "react";
 import { XIcon } from "./icons";
 
@@ -13,12 +14,14 @@ export function Dialog({
   title,
   children,
   sheet = false,
+  wide = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   sheet?: boolean;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -34,7 +37,9 @@ export function Dialog({
 
   const pos = sheet
     ? "mt-auto mb-0 w-full max-w-none rounded-t-card max-h-[85vh]"
-    : "m-auto w-[calc(100%-2rem)] max-w-md rounded-card max-h-[90vh]";
+    : wide
+      ? "m-auto w-[calc(100%-1rem)] max-w-3xl rounded-card max-h-[94vh]"
+      : "m-auto w-[calc(100%-2rem)] max-w-md rounded-card max-h-[90vh]";
 
   return (
     <dialog
