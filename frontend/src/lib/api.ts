@@ -59,9 +59,12 @@ function warnIfDefaulted() {
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, detail: string) {
+  /** seconds, from a Retry-After header on the error, if there was one */
+  retryAfter: number | null;
+  constructor(status: number, detail: string, retryAfter: number | null = null) {
     super(detail);
     this.status = status;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -158,7 +161,10 @@ async function send(method: string, path: string, opts: SendOpts = {}): Promise<
     sessionEnded();
     throw new ApiError(401, "Your session expired. Sign in again.");
   }
-  if (res.status >= 400) throw new ApiError(res.status, detailOf(res.body, res.status));
+  if (res.status >= 400) {
+    const after = Number(res.headers.get("Retry-After"));
+    throw new ApiError(res.status, detailOf(res.body, res.status), Number.isFinite(after) && after > 0 ? after : null);
+  }
   return res;
 }
 
@@ -409,32 +415,49 @@ export function getAdminUserResumeFile(id: number | string) {
 
 // ---------- resumes ----------
 
+/** Every entry with both lists present, whatever an older record left out. */
+export function withLists<T extends ResumeDoc>(doc: T): T {
+  return {
+    ...doc,
+    sections: (doc.sections ?? []).map((s) => ({
+      ...s,
+      entries: (s.entries ?? []).map((e) => ({ ...e, lines: e.lines ?? [], bullets: e.bullets ?? [] })),
+    })),
+  };
+}
+
+const full = async (p: Promise<ResumeFull>) => {
+  const r = await p;
+  return { ...r, doc: withLists(r.doc) };
+};
+
 /** A first draft of the base resume, read from the uploaded file. */
-export function extractBaseResume() {
-  return json<BaseResume>("POST", "/resume/base/extract");
+export async function extractBaseResume() {
+  return withLists(await json<BaseResume>("POST", "/resume/base/extract"));
 }
 
 /** null when there is no base resume yet (404). */
 export async function getBaseResume(): Promise<BaseResume | null> {
   try {
-    return await json<BaseResume>("GET", "/resume/base");
+    return withLists(await json<BaseResume>("GET", "/resume/base"));
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;
   }
 }
 
-export function saveBaseResume(base: BaseResume) {
-  return json<BaseResume>("PUT", "/resume/base", { body: base });
+export async function saveBaseResume(base: BaseResume) {
+  return withLists(await json<BaseResume>("PUT", "/resume/base", { body: base }));
 }
 
 /** Exactly one of posting_id and job_text. Takes 10 to 40 seconds. */
-export function tailorResume(input: { posting_id: string } | { job_text: string }) {
-  return json<TailorResult>("POST", "/tailor", { body: input });
+export async function tailorResume(input: { posting_id: string } | { job_text: string }) {
+  const r = await json<TailorResult>("POST", "/tailor", { body: input });
+  return { ...r, draft: withLists(r.draft) };
 }
 
 export function createResume(input: { name: string; doc: ResumeDoc; posting_id?: string }) {
-  return json<ResumeFull>("POST", "/resumes", { body: input });
+  return full(json<ResumeFull>("POST", "/resumes", { body: input }));
 }
 
 export async function listResumes(): Promise<ResumeSummary[]> {
@@ -442,11 +465,11 @@ export async function listResumes(): Promise<ResumeSummary[]> {
 }
 
 export function getResume(id: number | string) {
-  return json<ResumeFull>("GET", `/resumes/${enc(String(id))}`);
+  return full(json<ResumeFull>("GET", `/resumes/${enc(String(id))}`));
 }
 
 export function updateResume(id: number | string, change: { name?: string; doc?: ResumeDoc }) {
-  return json<ResumeFull>("PUT", `/resumes/${enc(String(id))}`, { body: change });
+  return full(json<ResumeFull>("PUT", `/resumes/${enc(String(id))}`, { body: change }));
 }
 
 export async function deleteResume(id: number | string): Promise<void> {
@@ -473,6 +496,29 @@ export function filenameFrom(header: string | null, fallback: string): string {
     if (name) return name;
   }
   return fallback;
+}
+
+/** A rendered PDF to look at, and how many pages it came to (from
+ *  X-Resume-Pages, which the API exposes to the browser; null if absent). */
+export interface ResumePreview {
+  blob: Blob;
+  pages: number | null;
+}
+
+function previewOf(res: RawResponse): ResumePreview {
+  const n = Number.parseInt(res.headers.get("X-Resume-Pages") ?? "", 10);
+  return { blob: res.body as Blob, pages: Number.isFinite(n) && n > 0 ? n : null };
+}
+
+/** The PDF of a resume that isn't saved (or has unsaved changes). */
+export async function previewResume(doc: ResumeDoc): Promise<ResumePreview> {
+  const { name, contact, sections } = doc; // just the resume: no skill list
+  return previewOf(await send("POST", "/resume/preview", { body: { doc: { name, contact, sections } }, binary: true }));
+}
+
+/** The PDF of a saved resume, as saved. */
+export async function previewSavedResume(id: number | string): Promise<ResumePreview> {
+  return previewOf(await send("GET", `/resumes/${enc(String(id))}/preview`, { binary: true }));
 }
 
 /** Fetches the rendered resume (with the bearer header) and returns it with

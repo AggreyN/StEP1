@@ -9,7 +9,9 @@ import { ChipInput } from "../ChipInput";
 import { DownIcon, UpIcon, XIcon } from "../icons";
 
 /** Where a line starts to read as too long for a resume. A hint, not a rule. */
-export const LIMITS = { name: 80, contact: 120, title: 60, heading: 120, sub: 120, side: 40, line: 220, skill: 40, skills: 80 };
+export const LIMITS = { name: 80, contact: 120, title: 60, heading: 120, sub: 120, side: 40, line: 220, bullet: 230, skill: 40, skills: 80 };
+/** What the API accepts for bullets. These are rules: the editor stops there. */
+export const BULLET_RULES = { perEntry: 12, chars: 300 };
 
 const field =
   "h-10 w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-[15px] placeholder:text-faint";
@@ -22,7 +24,7 @@ function move<T>(list: T[], i: number, d: -1 | 1): T[] {
   return next;
 }
 
-const blankEntry = (): ResumeEntry => ({ heading: "", right: "", sub: "", sub_right: "", lines: [""] });
+const blankEntry = (): ResumeEntry => ({ heading: "", right: "", sub: "", sub_right: "", lines: [], bullets: [""] });
 
 /** Up, down and remove for one item in a list. `what` names it for screen readers. */
 function ItemButtons({
@@ -40,17 +42,42 @@ function ItemButtons({
 }) {
   const btn =
     "inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-chip text-muted hover:bg-surface-2 hover:text-fg aria-disabled:cursor-not-allowed aria-disabled:opacity-30";
+  /** Moves the item, then puts focus on the same button of the item in its
+   *  new place, so pressing Enter again keeps moving the same thing. */
+  function go(button: HTMLButtonElement, d: -1 | 1) {
+    const item = button.closest("li");
+    const list = item?.parentElement;
+    onMove(d);
+    if (!item || !list) return;
+    const dir = d < 0 ? "up" : "down";
+    requestAnimationFrame(() => {
+      const target = list.children[index + d] as HTMLElement | undefined;
+      // the first matching button inside that item that belongs to this list
+      const own = [...(target?.querySelectorAll<HTMLButtonElement>(`button[data-move="${dir}"]`) ?? [])].find(
+        (b) => b.closest("li") === target
+      );
+      own?.focus();
+    });
+  }
   return (
     <div className="flex shrink-0 items-center">
-      <button type="button" className={btn} aria-label={`Move ${what} up`} aria-disabled={index === 0} onClick={() => index > 0 && onMove(-1)}>
+      <button
+        type="button"
+        className={btn}
+        data-move="up"
+        aria-label={`Move ${what} up`}
+        aria-disabled={index === 0}
+        onClick={(e) => index > 0 && go(e.currentTarget, -1)}
+      >
         <UpIcon />
       </button>
       <button
         type="button"
         className={btn}
+        data-move="down"
         aria-label={`Move ${what} down`}
         aria-disabled={index === count - 1}
-        onClick={() => index < count - 1 && onMove(1)}
+        onClick={(e) => index < count - 1 && go(e.currentTarget, 1)}
       >
         <DownIcon />
       </button>
@@ -70,6 +97,7 @@ function Text({
   placeholder,
   hideLabel = false,
   multiline = false,
+  hardMax,
 }: {
   label: string;
   value: string;
@@ -78,6 +106,8 @@ function Text({
   placeholder?: string;
   hideLabel?: boolean;
   multiline?: boolean;
+  /** where typing stops, when the API has a rule */
+  hardMax?: number;
 }) {
   const id = useId();
   const n = value.length;
@@ -93,6 +123,7 @@ function Text({
           id={id}
           value={value}
           rows={2}
+          maxLength={hardMax}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
           aria-describedby={showCount ? `${id}-count` : undefined}
@@ -110,7 +141,9 @@ function Text({
       )}
       {showCount && (
         <span id={`${id}-count`} className={`mt-0.5 block font-mono text-[12px] ${over ? "text-warn" : "text-faint"}`}>
-          {n} of about {max} characters{over ? ". Long for one line; consider trimming." : ""}
+          {hardMax && n >= hardMax
+            ? `${n} of ${hardMax} characters, the most a bullet can have.`
+            : `${n} of about ${max} characters${over ? (hardMax ? ". Long for a bullet; consider trimming." : ". Long for one line; consider trimming.") : ""}`}
         </span>
       )}
     </div>
@@ -129,6 +162,80 @@ function AddButton({ children, onClick }: { children: ReactNode; onClick: () => 
   );
 }
 
+/** One of an entry's two lists: plain lines, or bullets. */
+function TextList({
+  kind,
+  label,
+  title,
+  hint,
+  items,
+  max,
+  hardMax,
+  limit,
+  onChange,
+}: {
+  kind: "line" | "bullet";
+  label: string;
+  title: string;
+  hint: string;
+  items: string[];
+  max: number;
+  hardMax?: number;
+  limit?: number;
+  onChange: (items: string[]) => void;
+}) {
+  const hintId = useId();
+  const full = limit !== undefined && items.length >= limit;
+  return (
+    <fieldset aria-describedby={hintId}>
+      <legend className="text-[13px] font-medium text-muted">
+        {title}
+        <span className="sr-only"> for {label}</span>
+      </legend>
+      <p id={hintId} className="mb-1.5 text-[12px] text-faint">
+        {hint}
+      </p>
+      {items.length > 0 && (
+        <ol className="mb-2 space-y-1.5">
+          {items.map((text, i) => (
+            <li key={i} className="flex items-start gap-1" data-testid={`resume-${kind}`}>
+              <span aria-hidden className="mt-2.5 w-4 shrink-0 text-center text-faint">
+                {kind === "bullet" ? "•" : ""}
+              </span>
+              <Text
+                hideLabel
+                multiline
+                label={`${label} ${kind} ${i + 1}`}
+                value={text}
+                onChange={(v) => onChange(items.map((l, k) => (k === i ? v : l)))}
+                max={max}
+                hardMax={hardMax}
+              />
+              <ItemButtons
+                what={`${label} ${kind} ${i + 1}`}
+                index={i}
+                count={items.length}
+                onMove={(d) => onChange(move(items, i, d))}
+                onRemove={() => onChange(items.filter((_, k) => k !== i))}
+              />
+            </li>
+          ))}
+        </ol>
+      )}
+      {full ? (
+        <p className="text-[12px] text-muted" data-testid={`${kind}-limit`}>
+          {limit} {kind}s is the most an entry can have.
+        </p>
+      ) : (
+        <AddButton onClick={() => onChange([...items, ""])}>
+          Add {kind}
+          <span className="sr-only"> to {label}</span>
+        </AddButton>
+      )}
+    </fieldset>
+  );
+}
+
 function EntryEditor({
   entry,
   label,
@@ -140,43 +247,33 @@ function EntryEditor({
 }) {
   const set = (patch: Partial<ResumeEntry>) => onChange({ ...entry, ...patch });
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
         <Text label={`${label} heading`} value={entry.heading} onChange={(v) => set({ heading: v })} max={LIMITS.heading} placeholder="Company, school or project" />
         <Text label={`${label} right`} value={entry.right} onChange={(v) => set({ right: v })} max={LIMITS.side} placeholder="Dates" />
         <Text label={`${label} subheading`} value={entry.sub} onChange={(v) => set({ sub: v })} max={LIMITS.sub} placeholder="Role, degree or tools" />
         <Text label={`${label} sub right`} value={entry.sub_right} onChange={(v) => set({ sub_right: v })} max={LIMITS.side} placeholder="Place" />
       </div>
-      <fieldset>
-        <legend className="mb-1 text-[13px] font-medium text-muted">{label} bullets</legend>
-        <ol className="space-y-1.5">
-          {entry.lines.map((line, i) => (
-            <li key={i} className="flex items-start gap-1" data-testid="resume-line">
-              <span aria-hidden className="mt-2.5 w-4 shrink-0 text-center text-faint">
-                •
-              </span>
-              <Text
-                hideLabel
-                multiline
-                label={`${label} bullet ${i + 1}`}
-                value={line}
-                onChange={(v) => set({ lines: entry.lines.map((l, k) => (k === i ? v : l)) })}
-                max={LIMITS.line}
-              />
-              <ItemButtons
-                what={`${label} bullet ${i + 1}`}
-                index={i}
-                count={entry.lines.length}
-                onMove={(d) => set({ lines: move(entry.lines, i, d) })}
-                onRemove={() => set({ lines: entry.lines.filter((_, k) => k !== i) })}
-              />
-            </li>
-          ))}
-        </ol>
-        <div className="mt-2">
-          <AddButton onClick={() => set({ lines: [...entry.lines, ""] })}>Add bullet</AddButton>
-        </div>
-      </fieldset>
+      <TextList
+        kind="line"
+        label={label}
+        title="Lines"
+        hint="Plain rows under the heading, with no bullet: a skills line or your coursework."
+        items={entry.lines}
+        max={LIMITS.line}
+        onChange={(lines) => set({ lines })}
+      />
+      <TextList
+        kind="bullet"
+        label={label}
+        title="Bullets"
+        hint={`Bullet points, up to ${BULLET_RULES.perEntry}. Use **double stars** for bold; skills from your Skills section are bolded for you.`}
+        items={entry.bullets}
+        max={LIMITS.bullet}
+        hardMax={BULLET_RULES.chars}
+        limit={BULLET_RULES.perEntry}
+        onChange={(bullets) => set({ bullets })}
+      />
     </div>
   );
 }
@@ -327,6 +424,13 @@ export function ResumeEditor<T extends ResumeDoc & { skill_inventory?: string[] 
 export function resumeProblem(doc: ResumeDoc): string | null {
   if (!doc.name.trim()) return "Add your name.";
   if (!doc.sections.length) return "Add at least one section.";
+  for (const s of doc.sections) {
+    for (const e of s.entries) {
+      const where = e.heading || s.title || "An entry";
+      if (e.bullets.length > BULLET_RULES.perEntry) return `${where} has more than ${BULLET_RULES.perEntry} bullets.`;
+      if (e.bullets.some((b) => b.length > BULLET_RULES.chars)) return `${where} has a bullet over ${BULLET_RULES.chars} characters.`;
+    }
+  }
   return null;
 }
 
@@ -345,9 +449,10 @@ export function tidy<T extends ResumeDoc>(doc: T): T {
             right: e.right.trim(),
             sub: e.sub.trim(),
             sub_right: e.sub_right.trim(),
-            lines: e.lines.map((l) => l.trim()).filter(Boolean),
+            lines: (e.lines ?? []).map((l) => l.trim()).filter(Boolean),
+            bullets: (e.bullets ?? []).map((l) => l.trim()).filter(Boolean),
           }))
-          .filter((e) => e.heading || e.right || e.sub || e.sub_right || e.lines.length),
+          .filter((e) => e.heading || e.right || e.sub || e.sub_right || e.lines.length || e.bullets.length),
       }))
       .filter((s) => s.title || s.entries.length),
   };

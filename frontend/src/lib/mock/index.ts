@@ -32,6 +32,7 @@ import ingestData from "./ingest.json";
 import statsData from "./stats.json";
 import reviewsData from "./reviews.json";
 import baseResumeData from "./base-resume.json";
+import { resumePdf } from "./pdf";
 import tailorData from "./tailor.json";
 import adminUsersData from "./admin-users.json";
 import type {
@@ -719,6 +720,29 @@ function validDoc(doc: unknown): doc is ResumeDoc {
   return !!d && typeof d.name === "string" && Array.isArray(d.contact) && Array.isArray(d.sections);
 }
 
+/** The API's limits on bullets, as its 422 would word them. */
+function bulletProblem(doc: ResumeDoc): string | null {
+  for (const s of doc.sections) {
+    for (const e of s.entries ?? []) {
+      const bullets = e.bullets ?? [];
+      if (!Array.isArray(bullets) || !Array.isArray(e.lines ?? [])) return "doc: lines and bullets must be lists of text.";
+      if (bullets.length > 12) return "doc: An entry can have at most 12 bullets.";
+      if (bullets.some((b) => typeof b !== "string" || b.length > 300)) return "doc: A bullet can be at most 300 characters.";
+    }
+  }
+  return null;
+}
+
+/** An inline PDF, the way the API sends a preview. */
+function pdfResponse(doc: ResumeDoc): MockResponse {
+  const { bytes, pages } = resumePdf(doc);
+  return ok(new Blob([bytes as BlobPart], { type: "application/pdf" }), 200, {
+    "Content-Type": "application/pdf",
+    "Content-Disposition": 'inline; filename="preview.pdf"',
+    "X-Resume-Pages": String(pages),
+  });
+}
+
 function summaryOf(r: ResumeFull) {
   const { doc, ...summary } = r;
   void doc;
@@ -745,9 +769,18 @@ function resumeRoutes(
     const b = body as unknown as BaseResume;
     if (!validDoc(b) || !Array.isArray(b.skill_inventory)) return err(422, "body: A resume needs a name, contact lines and sections.");
     if (!b.name.trim()) return err(422, "name: Add your name.");
+    const bp = bulletProblem(b);
+    if (bp) return err(422, bp);
     mine.base = clone(b);
     persist();
     return ok(mine.base);
+  }
+  if (path === "/resume/preview" && method === "POST") {
+    const doc = body?.doc;
+    if (!validDoc(doc)) return err(422, "doc: A resume needs a name, contact lines and sections.");
+    const problem = bulletProblem(doc);
+    if (problem) return err(422, problem);
+    return pdfResponse(doc);
   }
   if (path === "/tailor" && method === "POST") {
     const postingId = typeof body?.posting_id === "string" ? body.posting_id : undefined;
@@ -783,6 +816,8 @@ function resumeRoutes(
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     if (!name || name.length > 80) return err(422, "name: Give it a name of 1 to 80 characters.");
     if (!validDoc(body?.doc)) return err(422, "doc: A resume needs a name, contact lines and sections.");
+    const createProblem = bulletProblem(body!.doc as ResumeDoc);
+    if (createProblem) return err(422, createProblem);
     const postingId = typeof body?.posting_id === "string" ? body.posting_id : null;
     const posting = postingId ? POSTINGS.find((p) => p.id === postingId) : null;
     if (postingId && !posting) return err(404, "Posting not found");
@@ -799,18 +834,19 @@ function resumeRoutes(
     persist();
     return ok(r, 201);
   }
-  const m = path.match(/^\/resumes\/(\d+)(\/download)?$/);
+  const m = path.match(/^\/resumes\/(\d+)(\/download|\/preview)?$/);
   if (m) {
     const r = (mine.resumes ?? []).find((x) => x.id === Number(m[1]));
-    if (!r) return err(404, "Resume not found");
-    if (m[2] && method === "GET") {
+    if (!r) return err(404, m[2] === "/preview" ? "That resume doesn't exist." : "Resume not found");
+    if (m[2] === "/preview" && method === "GET") return pdfResponse(r.doc);
+    if (m[2] === "/download" && method === "GET") {
       const format = q.get("format");
       if (format !== "pdf" && format !== "docx") return err(422, "format: pdf or docx");
       const filename = `${r.doc.name.replace(/\s+/g, "_")}_${r.name.replace(/[^\w]+/g, "_").replace(/^_|_$/g, "")}.${format}`;
       const type =
         format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-      const text = format === "pdf" ? `%PDF-1.4\n% placeholder for ${r.name}\n%%EOF\n` : `placeholder DOCX for ${r.name}`;
-      return ok(new Blob([text], { type }), 200, {
+      const data = format === "pdf" ? (resumePdf(r.doc).bytes as BlobPart) : `placeholder DOCX for ${r.name}`;
+      return ok(new Blob([data], { type }), 200, {
         "Content-Type": type,
         "Content-Disposition": `attachment; filename="${filename}"`,
       });
@@ -824,6 +860,8 @@ function resumeRoutes(
       }
       if (body?.doc !== undefined) {
         if (!validDoc(body.doc)) return err(422, "doc: A resume needs a name, contact lines and sections.");
+        const updateProblem = bulletProblem(body.doc as ResumeDoc);
+        if (updateProblem) return err(422, updateProblem);
         r.doc = clone(body.doc as ResumeDoc);
       }
       r.updated_at = iso();
@@ -991,6 +1029,8 @@ function forcedFailure(method: string, path: string): MockResponse | null {
           ? "You've sent a lot of reviews today. Try again tomorrow."
           : path === "/tailor"
             ? "You've tailored a lot of resumes today. Try again tomorrow."
+            : path === "/resume/preview" || /^\/resumes\/\d+\/preview$/.test(path)
+              ? "You've used previews a lot today. Try again in a few minutes."
             : "Too many attempts. Wait a minute and try again.";
       return ok({ detail }, 429, { "Retry-After": "60" });
     }

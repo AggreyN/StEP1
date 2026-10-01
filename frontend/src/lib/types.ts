@@ -249,12 +249,18 @@ export interface FeedFilters {
 
 // ---------- resumes ----------
 
+/** One entry: a heading row, a sub row, then `lines` (plain rows such as a
+ *  skills line or coursework), then `bullets`, in that order. `**text**` is
+ *  bold in either; skill names from any section whose title contains
+ *  "skill" are bolded in bullets when the file is made. */
 export interface ResumeEntry {
   heading: string;
   right: string;
   sub: string;
   sub_right: string;
   lines: string[];
+  /** at most 12, each at most 300 characters */
+  bullets: string[];
 }
 
 export interface ResumeSection {

@@ -40,7 +40,7 @@ test.describe("the base resume", () => {
     const experience = page.getByRole("region", { name: "Experience" });
     const first = "Experience entry 1";
     await expect(experience.getByRole("textbox", { name: `${first} heading`, exact: true })).toHaveValue("Terrapin Tutoring Center");
-    const bullets = experience.getByTestId("resume-entry").first().getByTestId("resume-line");
+    const bullets = experience.getByTestId("resume-entry").first().getByTestId("resume-bullet");
     await expect(bullets).toHaveCount(2);
     await experience.getByRole("button", { name: "Add bullet" }).first().click();
     await expect(bullets).toHaveCount(3);
@@ -52,8 +52,8 @@ test.describe("the base resume", () => {
     await expect(experience.getByRole("textbox", { name: `${first} bullet 1`, exact: true })).toHaveValue("Ran weekly review sessions before every midterm");
 
     // a very long bullet gets a hint, not a refusal
-    await experience.getByRole("textbox", { name: `${first} bullet 2`, exact: true }).fill("x".repeat(230));
-    await expect(experience.getByText("230 of about 220 characters. Long for one line; consider trimming.")).toBeVisible();
+    await experience.getByRole("textbox", { name: `${first} bullet 2`, exact: true }).fill("x".repeat(240));
+    await expect(experience.getByText("240 of about 230 characters. Long for a bullet; consider trimming.")).toBeVisible();
     await experience.getByRole("textbox", { name: `${first} bullet 2`, exact: true }).fill("Wrote a practice problem bank of 60 exercises");
 
     // move a whole section, add one, and add a skill
