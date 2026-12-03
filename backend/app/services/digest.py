@@ -56,22 +56,16 @@ def due_profiles(db: Session, now: datetime | None = None) -> list[int]:
 
 
 def _weekly_counts(db: Session, user_id: int, since: datetime) -> tuple[int, int]:
-    applied = (
-        db.execute(
-            select(Application.id).where(
-                Application.user_id == user_id, Application.applied_at >= since
-            )
+    applied = db.execute(
+        select(Application.id).where(
+            Application.user_id == user_id, Application.applied_at >= since
         )
-        .fetchall()
-    )
-    saved = (
-        db.execute(
-            select(SavedPosting.user_id).where(
-                SavedPosting.user_id == user_id, SavedPosting.created_at >= since
-            )
+    ).fetchall()
+    saved = db.execute(
+        select(SavedPosting.user_id).where(
+            SavedPosting.user_id == user_id, SavedPosting.created_at >= since
         )
-        .fetchall()
-    )
+    ).fetchall()
     return len(applied), len(saved)
 
 
