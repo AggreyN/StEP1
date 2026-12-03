@@ -9,8 +9,23 @@ from sqlalchemy import func, select, text
 
 from app import config
 from app.jobs import chat_retention
-from app.models import ChatConversation, ChatMessage
-from app.services import chat
+from app.models import ChatConversation, ChatMessage, JobRun
+from app.services import chat, ingest_scheduler
+
+
+def test_the_api_runs_retention_nightly_itself(client, db, two):
+    """Not just a script someone must remember: the scheduler's own loop runs
+    it, so the privacy policy's promise holds with nothing else deployed."""
+    assert ingest_scheduler.JOBS["chat_retention"].every == timedelta(hours=24)
+    stale = client.post("/chat", json={"message": "old"}, headers=two.a).json()
+    _age(db, stale["conversation_id"], config.CHAT_RETENTION_DAYS + 1)
+
+    assert "chat_retention" in ingest_scheduler.run_due_jobs()
+
+    db.expire_all()
+    assert db.get(ChatConversation, stale["conversation_id"]) is None
+    (run,) = db.scalars(select(JobRun).where(JobRun.job == "chat_retention")).all()
+    assert (run.affected, run.error) == (1, None)
 
 
 def _age(db, conversation_id: int, days: float) -> None:

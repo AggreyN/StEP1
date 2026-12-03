@@ -144,11 +144,11 @@ def test_ghosting_runs_from_the_scheduler(client, db, monkeypatch):
     )
     assert applied.status_code == 201, applied.text
 
-    assert run_due_jobs() == ["ghost"]
+    assert "ghost" in run_due_jobs()
     db.expire_all()
     assert db.get(Application, applied.json()["id"]).status == "ghosted"
-    (run,) = runs(db)
-    assert (run.job, run.affected, run.error) == ("ghost", 1, None)
+    (run,) = [r for r in runs(db) if r.job == "ghost"]
+    assert (run.affected, run.error) == (1, None)
 
 
 def test_ghosting_is_registered_nightly():
