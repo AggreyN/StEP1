@@ -166,6 +166,23 @@ LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "8000"))
 TAILOR_RATE_LIMIT = os.getenv("TAILOR_RATE_LIMIT", "10/day")
 EXTRACT_RATE_LIMIT = os.getenv("EXTRACT_RATE_LIMIT", "5/day")
 
+# --- Weekly digest email ---
+# The verified SES sender address. Empty: the scheduler still runs (so the
+# ledger stays current) but send_digests() sends nothing, same convention as
+# NOTIFY_TOPIC_ARN below.
+SES_SENDER = os.getenv("SES_SENDER", "").strip()
+# Signs the one-click unsubscribe link, so it works with no sign-in and no
+# per-link row in the database. Only load-bearing once SES_SENDER is set;
+# see production_problems().
+DIGEST_UNSUBSCRIBE_SECRET = get_secret("DIGEST_UNSUBSCRIBE_SECRET", "")
+DIGEST_UNSUBSCRIBE_SECRET_MIN_LENGTH = 32
+# 168h = 7 days. Checked the same way ingest is: off the ledger, not a timer,
+# so a task that was down for a day does not skip anyone's week.
+DIGEST_INTERVAL_HOURS = float(os.getenv("DIGEST_INTERVAL_HOURS", "168"))
+DIGEST_CHECK_MINUTES = float(os.getenv("DIGEST_CHECK_MINUTES", "60"))
+# How many unapplied matches to suggest in one email.
+DIGEST_SUGGESTIONS = int(os.getenv("DIGEST_SUGGESTIONS", "3"))
+
 # --- Admin and notifications ---
 # Who may see the admin pages: signed-in people whose email is in this list,
 # comma-separated, compared lowercased. Empty means nobody. In cognito mode
@@ -386,6 +403,8 @@ def production_problems(
     cognito_jwks_path: str,
     aws_region: str,
     auto_ingest_set: bool,
+    ses_sender: str,
+    digest_unsubscribe_secret: str,
 ) -> list[str]:
     """Settings that are fine on a laptop and must not reach production.
 
@@ -405,6 +424,7 @@ def production_problems(
         "ALLOWED_ORIGINS": ",".join(allowed_origins),
         "PUBLIC_API_BASE": public_api_base,
         "S3_BUCKET": s3_bucket if storage_backend == "s3" else "",
+        "DIGEST_UNSUBSCRIBE_SECRET": digest_unsubscribe_secret if ses_sender else "",
     }
     unfilled = {name for name, value in named.items() if _is_placeholder(value)}
     problems: list[str] = []
@@ -497,6 +517,22 @@ def production_problems(
             )
         check("S3_BUCKET", bucket)
 
+    if ses_sender:
+        secret = []
+        if not digest_unsubscribe_secret:
+            secret.append(
+                "SES_SENDER is set, so the weekly digest will send mail, but "
+                "DIGEST_UNSUBSCRIBE_SECRET is not. Without it the unsubscribe link in "
+                "every digest can be forged for any user. Set it to a long random value, "
+                "for example: python -c 'import secrets; print(secrets.token_urlsafe(48))'"
+            )
+        elif len(digest_unsubscribe_secret) < DIGEST_UNSUBSCRIBE_SECRET_MIN_LENGTH:
+            secret.append(
+                f"DIGEST_UNSUBSCRIBE_SECRET is {len(digest_unsubscribe_secret)} characters; "
+                f"it must be at least {DIGEST_UNSUBSCRIBE_SECRET_MIN_LENGTH}."
+            )
+        check("DIGEST_UNSUBSCRIBE_SECRET", secret)
+
     if not auto_ingest_set:
         problems.append(
             "AUTO_INGEST is not set. Say which: true, and this service refreshes the "
@@ -544,6 +580,8 @@ def _check_production() -> None:
         cognito_jwks_path=COGNITO_JWKS_PATH,
         aws_region=AWS_REGION,
         auto_ingest_set="AUTO_INGEST" in os.environ,
+        ses_sender=SES_SENDER,
+        digest_unsubscribe_secret=DIGEST_UNSUBSCRIBE_SECRET,
     )
     if problems:
         raise RuntimeError("Refusing to start with APP_ENV=prod:\n  - " + "\n  - ".join(problems))
@@ -565,6 +603,8 @@ def _check_production() -> None:
         log.warning("RATE_LIMIT_ENABLED is false in production: sign-in is not throttled.")
     if not ADMIN_EMAILS:
         log.warning("ADMIN_EMAILS is empty in production: nobody can open the admin pages.")
+    if not SES_SENDER:
+        log.warning("SES_SENDER is empty in production: the weekly digest opt-in does nothing.")
     if not NOTIFY_TOPIC_ARN:
         log.warning("NOTIFY_TOPIC_ARN is empty in production: reviews are stored but not emailed.")
     if LLM_BACKEND == "fake":

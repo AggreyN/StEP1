@@ -293,6 +293,14 @@ class ProfileAccepted(BaseModel):
     state: Literal["building"] = "building"
 
 
+class DigestPrefsOut(BaseModel):
+    opt_in: bool
+
+
+class DigestPrefsIn(RequestModel):
+    opt_in: bool
+
+
 class PresignIn(RequestModel):
     filename: str = Field(min_length=1, max_length=limits.FILENAME_MAX)
     content_type: str = Field(max_length=100)

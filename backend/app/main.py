@@ -32,6 +32,7 @@ from app.routes import (  # noqa: E402  (logging must be configured first)
     admin,
     applications,
     auth,
+    digest,
     feed,
     health,
     ingest,
@@ -42,6 +43,7 @@ from app.routes import (  # noqa: E402  (logging must be configured first)
     saved,
     stats,
 )
+from app.services import digest as digest_scheduler  # noqa: E402
 from app.services import ingest_scheduler  # noqa: E402
 
 _log = logging.getLogger(__name__)
@@ -53,10 +55,12 @@ async def lifespan(app: FastAPI):
     check is at startup, which is what lets a laptop that was off overnight
     catch up the moment the server starts."""
     task = ingest_scheduler.start()
+    digest_task = digest_scheduler.start()
     try:
         yield
     finally:
         await ingest_scheduler.stop(task)
+        await digest_scheduler.stop(digest_task)
 
 
 def _loc(loc: tuple) -> str:
@@ -183,6 +187,7 @@ def create_app(*, prod: bool = config.APP_ENV == "prod") -> FastAPI:
         reviews,
         admin,
         resumes,
+        digest,
     ):
         app.include_router(module.router)
     return app

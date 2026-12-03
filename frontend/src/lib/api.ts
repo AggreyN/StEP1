@@ -226,6 +226,18 @@ export async function putProfile(
   return { ...(res.body as ProfileAccepted), retryAfter: retryAfterOf(res.headers, 1) };
 }
 
+export async function getDigestPrefs(): Promise<{ optIn: boolean }> {
+  const { opt_in } = await json<{ opt_in: boolean }>("GET", "/profile/digest");
+  return { optIn: opt_in };
+}
+
+export async function setDigestPrefs(optIn: boolean): Promise<{ optIn: boolean }> {
+  const { opt_in } = await json<{ opt_in: boolean }>("PATCH", "/profile/digest", {
+    body: { opt_in: optIn },
+  });
+  return { optIn: opt_in };
+}
+
 function retryAfterOf(h: Headers, fallback: number): number {
   const n = Number(h.get("Retry-After"));
   return Number.isFinite(n) && n > 0 ? n : fallback;

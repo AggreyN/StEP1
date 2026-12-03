@@ -44,6 +44,8 @@ FILE_ROUTES = {
     ("GET", "/resumes/{resume_id}/download"),
     ("GET", "/admin/users/{user_id}/resumes/{resume_id}/download"),
 }
+# A page for a person to read in a browser, not an attachment and not JSON.
+HTML_ROUTES = {("GET", "/unsubscribe/digest")}
 # The one route whose job is to hand a person's own resume text back to
 # them, as a structured draft for them to review.
 OWN_TEXT_ALLOWED_IN = {("POST", "/resume/base/extract")}
@@ -78,6 +80,10 @@ def test_every_route_declares_what_it_returns():
             # A file download: the body is the file, sent as an attachment.
             if getattr(route.response_class, "__name__", "") in ("FileResponse", "Response") and (
                 (method, path) in FILE_ROUTES
+            ):
+                continue
+            if getattr(route.response_class, "__name__", "") == "HTMLResponse" and (
+                (method, path) in HTML_ROUTES
             ):
                 continue
             undeclared.append(f"{method} {path}")
@@ -158,8 +164,12 @@ def test_a_whole_session_leaks_nothing(client, monkeypatch):
     from app import config
 
     monkeypatch.setattr(config, "ADMIN_EMAILS", frozenset({"me@example.com"}))
+    monkeypatch.setattr(config, "DIGEST_UNSUBSCRIBE_SECRET", "k" * 48)
     with SessionLocal() as db:
         my_id = db.execute(text("SELECT id FROM users WHERE email = 'me@example.com'")).scalar()
+    from app.services import ses_email
+
+    unsub_token = ses_email.unsubscribe_token(my_id)
     slot = presign(client, me, len(make_pdf()))
     calls = {
         ("GET", "/health"): client.get("/health"),
@@ -174,6 +184,11 @@ def test_a_whole_session_leaks_nothing(client, monkeypatch):
         ("PUT", "/profile"): client.put(
             "/profile", json=onboard(client, me, school="My School"), headers=me
         ),
+        ("GET", "/profile/digest"): client.get("/profile/digest", headers=me),
+        ("PATCH", "/profile/digest"): client.patch(
+            "/profile/digest", json={"opt_in": True}, headers=me
+        ),
+        ("GET", "/unsubscribe/digest"): client.get(f"/unsubscribe/digest?token={unsub_token}"),
         ("POST", "/profile/resume/presign"): client.post(
             "/profile/resume/presign",
             json={"filename": "r.pdf", "content_type": "application/pdf", "size": 4096},
@@ -277,9 +292,12 @@ def test_a_whole_session_leaks_nothing(client, monkeypatch):
         if route in FILE_ROUTES:
             assert r.headers["content-disposition"].startswith("attachment;"), route
             continue
-        assert r.headers["content-type"].startswith("application/json"), route
-        for where, key, _ in _walk(r.json()):
-            assert key not in NEVER, f"{route} has {key!r} at {where or 'the top'}"
+        if route in HTML_ROUTES:
+            assert r.headers["content-type"].startswith("text/html"), route
+        else:
+            assert r.headers["content-type"].startswith("application/json"), route
+            for where, key, _ in _walk(r.json()):
+                assert key not in NEVER, f"{route} has {key!r} at {where or 'the top'}"
         for what, value in forbidden_values.items():
             if what == "text from my resume" and route in OWN_TEXT_ALLOWED_IN:
                 continue

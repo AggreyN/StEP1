@@ -134,6 +134,11 @@ class Profile(Base):
     profile_version: Mapped[int] = mapped_column(Integer, server_default=text("0"), default=0)
     scores_version: Mapped[int | None] = mapped_column(Integer)
     scores_computed_at: Mapped[datetime | None] = mapped_column(TS)
+    # Off by default. Flipped from account settings; never by the digest itself.
+    weekly_digest_opt_in: Mapped[bool] = mapped_column(
+        Boolean, server_default=text("false"), default=False
+    )
+    weekly_digest_sent_at: Mapped[datetime | None] = mapped_column(TS)
 
     user: Mapped[User] = relationship(back_populates="profile")
     interests: Mapped[list[ProfileInterest]] = relationship(

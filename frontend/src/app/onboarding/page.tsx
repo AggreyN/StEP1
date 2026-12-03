@@ -12,6 +12,7 @@ import type { PostingKind, Profile, Resume } from "@/lib/types";
 import { AppShell } from "@/components/AppShell";
 import { ChipInput } from "@/components/ChipInput";
 import { DeleteAccount } from "@/components/DeleteAccount";
+import { WeeklyDigestToggle } from "@/components/WeeklyDigestToggle";
 import { useMe } from "@/lib/me";
 import { InterestRanker, MAX_INTERESTS, MIN_INTERESTS } from "@/components/InterestRanker";
 import { Button, Chip, ErrorNote, Spinner } from "@/components/ui";
@@ -413,6 +414,9 @@ export default function OnboardingPage() {
             )}
           </div>
         </section>
+        <div className="mt-6">
+          <WeeklyDigestToggle />
+        </div>
         <div className="mt-6">
           <DeleteAccount />
         </div>
