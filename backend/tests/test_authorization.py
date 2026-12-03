@@ -363,6 +363,13 @@ def cases(w: World) -> dict[tuple[str, str], list[Attempt]]:
             Attempt("b", "saves a profile", "PUT", "/profile", 202, json=body),
             Attempt("c", "saves a first profile", "PUT", "/profile", 202, json=body),
         ],
+        ("GET", "/profile/digest"): [
+            Attempt("b", "reads their own digest preference", "GET", "/profile/digest", OWN),
+        ],
+        ("PATCH", "/profile/digest"): [
+            Attempt("b", "sets their own digest preference", "PATCH", "/profile/digest", OWN,
+                    json={"opt_in": True}),
+        ],
         ("POST", "/profile/resume/presign"): [
             Attempt("b", "asks for an upload slot", "POST", "/profile/resume/presign", OWN,
                     json=slot, check=_key_is_in_bs_namespace),
@@ -533,6 +540,10 @@ EXEMPT = {
     ("POST", "/auth/login"): "authenticates by email and password; names no object",
     ("GET", "/ingest/status"): "the ingest ledger and a count of open postings; board-wide",
     ("GET", "/stats"): "public counts of the shared board; takes no token, returns no user data",
+    ("GET", "/unsubscribe/digest"): (
+        "a signed token stands in for a session (services/ses_email.py); it names its own "
+        "user, so there is no second user's copy of this route to attempt"
+    ),
 }
 
 
@@ -655,6 +666,7 @@ def test_the_public_routes_are_exactly_these(client, world):
         ("POST", "/auth/register"),
         ("POST", "/auth/login"),
         ("GET", "/stats"),
+        ("GET", "/unsubscribe/digest"),
     }
     assert public <= set(EXEMPT)
 

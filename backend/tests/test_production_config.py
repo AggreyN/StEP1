@@ -32,6 +32,8 @@ SAFE = dict(
     cognito_jwks_path="",
     aws_region="us-east-1",
     auto_ingest_set=True,
+    ses_sender="",
+    digest_unsubscribe_secret="",
 )
 COGNITO = dict(
     auth_mode="cognito",
@@ -174,6 +176,17 @@ def test_public_api_base(base, words):
 def test_s3_needs_a_bucket():
     assert only(s3_bucket="").startswith("S3_BUCKET is not set, and STORAGE_BACKEND is s3")
     assert problems(storage_backend="local", s3_bucket="") == []  # warned about, not refused
+
+
+def test_digest_needs_an_unsubscribe_secret_once_a_sender_is_set():
+    assert problems(ses_sender="") == []  # the feature is off; nothing to check
+    problem = only(ses_sender="digest@step1careers.com")
+    assert problem.startswith("SES_SENDER is set")
+    assert problems(
+        ses_sender="digest@step1careers.com", digest_unsubscribe_secret="k" * 48
+    ) == []
+    short = only(ses_sender="digest@step1careers.com", digest_unsubscribe_secret="short")
+    assert short.startswith("DIGEST_UNSUBSCRIBE_SECRET is 5 characters")
 
 
 def test_cognito_needs_its_pool_and_client():
@@ -516,6 +529,7 @@ def test_no_admin_and_no_topic_start_with_a_warning_each():
     assert done.returncode == 0, done.stderr
     assert "ADMIN_EMAILS is empty in production" in done.stderr
     assert "NOTIFY_TOPIC_ARN is empty in production" in done.stderr
+    assert "SES_SENDER is empty in production" in done.stderr
 
 
 def test_a_mistyped_review_limit_stops_the_start():

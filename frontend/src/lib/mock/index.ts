@@ -96,6 +96,8 @@ interface Account {
   base?: BaseResume;
   /** Saved tailored resumes. */
   resumes?: ResumeFull[];
+  /** Opted into the weekly digest email. */
+  digestOptIn?: boolean;
 }
 interface State {
   users: Record<string, MockUser>;
@@ -553,6 +555,14 @@ function route(method: string, url: URL, body: Body, token: string | null): Mock
     mine.buildShown = -1;
     persist();
     return ok({ profile_version: version, state: "building" }, 202, { "Retry-After": "1" });
+  }
+  if (path === "/profile/digest" && method === "GET") {
+    return ok({ opt_in: !!mine.digestOptIn });
+  }
+  if (path === "/profile/digest" && method === "PATCH") {
+    mine.digestOptIn = !!(body as { opt_in?: boolean } | null)?.opt_in;
+    persist();
+    return ok({ opt_in: mine.digestOptIn });
   }
   if (path === "/profile/resume/presign" && method === "POST") {
     const size = Number(body?.size);
