@@ -204,7 +204,7 @@ OWNED_TABLES = {
     "tailored_resumes": "user_id = :u",
 }
 # Shared by everyone, or bookkeeping: no row in these belongs to a user.
-SHARED_TABLES = {"postings", "companies", "ingest_runs", "alembic_version"}
+SHARED_TABLES = {"postings", "companies", "ingest_runs", "job_runs", "alembic_version"}
 
 
 def snapshot(w: World, client) -> dict:

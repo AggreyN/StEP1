@@ -113,10 +113,10 @@ class RunResult:
 
 
 @contextmanager
-def ingest_lock(*, wait: bool) -> Iterator[bool]:
-    """Hold the ingest lock for the duration of the block. Yields whether it
-    was acquired; with wait=False that can be False, and the caller must not
-    ingest.
+def ingest_lock(*, wait: bool, key: tuple[int, int] = LOCK_KEY) -> Iterator[bool]:
+    """Hold the ingest lock (or another advisory lock, by `key`) for the
+    duration of the block. Yields whether it was acquired; with wait=False
+    that can be False, and the caller must not do the work it guards.
 
     Session-level, so it has its own connection for as long as it is held:
     the lock belongs to the connection, and a pooled connection handed to
@@ -129,9 +129,7 @@ def ingest_lock(*, wait: bool) -> Iterator[bool]:
     # AUTOCOMMIT: an ingest takes seconds, and this connection must not sit
     # idle inside a transaction for all of them.
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        got = conn.execute(
-            _LOCK_WAIT if wait else _LOCK_TRY, {"a": LOCK_KEY[0], "b": LOCK_KEY[1]}
-        ).scalar()
+        got = conn.execute(_LOCK_WAIT if wait else _LOCK_TRY, {"a": key[0], "b": key[1]}).scalar()
         # pg_advisory_lock returns void once it has the lock.
         held = True if wait else bool(got)
         try:
@@ -140,7 +138,7 @@ def ingest_lock(*, wait: bool) -> Iterator[bool]:
             if held:
                 conn.execute(
                     text("SELECT pg_advisory_unlock(:a, :b)"),
-                    {"a": LOCK_KEY[0], "b": LOCK_KEY[1]},
+                    {"a": key[0], "b": key[1]},
                 )
 
 

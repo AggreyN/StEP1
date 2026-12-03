@@ -421,6 +421,22 @@ class IngestRun(Base):
     error: Mapped[str | None] = mapped_column(Text)
 
 
+class JobRun(Base):
+    """Ledger for the nightly jobs services/ingest_scheduler.py runs (ghosting,
+    and so on). A job is due when it has no *successful* run inside its
+    interval, so a failed or interrupted run is retried at the next check."""
+
+    __tablename__ = "job_runs"
+    __table_args__ = (Index("ix_job_runs_job_started", "job", text("started_at DESC")),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job: Mapped[str] = mapped_column(String(32))
+    started_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(TS)
+    affected: Mapped[int | None] = mapped_column(Integer)  # rows the job changed
+    error: Mapped[str | None] = mapped_column(Text)
+
+
 class Review(Base):
     """A review of the app, written by a signed-in person.
 
