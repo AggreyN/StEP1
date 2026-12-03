@@ -10,14 +10,11 @@ from sqlalchemy.orm import Session, joinedload
 
 from app import limits
 from app.deps import current_user, get_db
-from app.models import INTEREST_ROLES, MatchScore, Posting, Profile, User
+from app.models import MatchScore, Posting, Profile, User
 from app.schemas import FeedOut, FeedStatusOut
-from app.services import dedupe, feed_state, postings
-from app.sources.roles import OTHER
+from app.services import feed_state, postings
 
 router = APIRouter(tags=["feed"])
-
-_FILTERABLE_ROLES = {*INTEREST_ROLES, OTHER}
 
 
 def onboarded_profile(user: User = Depends(current_user), db: Session = Depends(get_db)) -> Profile:
@@ -36,10 +33,6 @@ _ORDER = {
     "recent": (_NEWEST, _BEST, Posting.id),
     "score": (_BEST, _NEWEST, Posting.id),
 }
-
-
-def _escape_like(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 @router.get("/feed", response_model=FeedOut)
@@ -73,38 +66,23 @@ def feed(
     # so the feed never serves scores from an older profile.
     feed_state.ensure_current(db, profile)
 
-    conditions = [
-        MatchScore.user_id == profile.user_id,
-        # Filtered on read: a posting that closed since scoring drops out now,
-        # not at the next rescore.
-        Posting.active.is_(True),
-        Posting.is_visible.is_(True),
-        dedupe.SHOWN,
-    ]
     wanted = [r.strip() for r in (roles or "").split(",") if r.strip()]
-    if wanted:
-        if len(wanted) > limits.FILTER_ROLES_MAX:
-            raise HTTPException(
-                422, f"roles: at most {limits.FILTER_ROLES_MAX} roles, not {len(wanted)}"
-            )
-        unknown = sorted(set(wanted) - _FILTERABLE_ROLES)
-        if unknown:
-            raise HTTPException(422, f"roles: unknown role '{limits.echo(unknown[0])}'")
-        conditions.append(Posting.roles.overlap(wanted))
-    if location and location.strip():
-        loc = func.unnest(Posting.locations).column_valued("loc")
-        pattern = f"%{_escape_like(location.strip())}%"
-        conditions.append(select(1).where(loc.ilike(pattern, escape="\\")).exists())
-    if term and term.strip():
-        conditions.append(Posting.terms.any(term.strip()))
-    if min_score is not None:
-        conditions.append(MatchScore.score >= min_score)
-    if remote:
-        conditions.append(Posting.is_remote.is_(True))
-    # looking_for is already a hard filter (only those kinds are scored);
-    # this narrows within it, and again on read in case scores predate a change.
-    kinds = [k for k in (profile.looking_for or ["internship"]) if kind in (None, k)]
-    conditions.append(Posting.kind.in_(kinds))
+    if len(wanted) > limits.FILTER_ROLES_MAX:
+        raise HTTPException(
+            422, f"roles: at most {limits.FILTER_ROLES_MAX} roles, not {len(wanted)}"
+        )
+    unknown = sorted(set(wanted) - postings.FILTERABLE_ROLES)
+    if unknown:
+        raise HTTPException(422, f"roles: unknown role '{limits.echo(unknown[0])}'")
+    conditions = postings.feed_conditions(
+        profile,
+        roles=wanted,
+        location=location,
+        term=term,
+        min_score=min_score,
+        remote=remote,
+        kind=kind,
+    )
 
     joined = select(Posting, MatchScore.score, MatchScore.reasons).join(
         MatchScore, MatchScore.posting_id == Posting.id

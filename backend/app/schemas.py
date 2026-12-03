@@ -715,3 +715,56 @@ def document(model: BaseModel) -> dict:
     This is not a request body unpacked into a row: no column is set from it
     by name."""
     return model.model_dump(mode="json")
+
+
+# --------------------------------------------------------------------------- #
+# The assistant
+# --------------------------------------------------------------------------- #
+
+
+class ChatIn(RequestModel):
+    message: str
+    # Absent: a new conversation. Present: one of the caller's own, or a 404.
+    conversation_id: StrictInt | None = Field(default=None, ge=1)
+
+    @field_validator("message")
+    @classmethod
+    def _trimmed(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("write something before sending")
+        if len(v) > limits.CHAT_MESSAGE_MAX:
+            raise ValueError(f"must be at most {limits.CHAT_MESSAGE_MAX:,} characters")
+        if "\x00" in v:
+            # PostgreSQL text cannot hold it; refuse it here, by name.
+            raise ValueError("can't contain a null character")
+        return v
+
+
+class ChatMessageOut(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+    created_at: datetime
+    # The tools an answer was built from, shown under it. Empty for the user's.
+    looked_at: list[str]
+
+
+class ChatOut(BaseModel):
+    conversation_id: int
+    message: ChatMessageOut
+    looked_at: list[str]
+
+
+class ChatConversationOut(BaseModel):
+    id: int
+    title: str
+    created_at: datetime
+    last_message_at: datetime
+
+
+class ChatConversationListOut(BaseModel):
+    items: list[ChatConversationOut]
+
+
+class ChatConversationDetailOut(ChatConversationOut):
+    messages: list[ChatMessageOut]
