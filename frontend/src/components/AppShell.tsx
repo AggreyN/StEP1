@@ -6,6 +6,7 @@ import { clearSession, signOut } from "@/lib/auth";
 import { AUTH_MODE } from "@/lib/config";
 import { useMe } from "@/lib/me";
 import { SiteFooter } from "./SiteFooter";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
   { href: "/", label: "Matches" },
@@ -66,19 +67,22 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
               </Link>
             ))}
           </nav>
-          <button
-            onClick={() => {
-              if (AUTH_MODE === "cognito") {
-                signOut(); // by way of Cognito's sign-out, which ends its session too
-                return;
-              }
-              clearSession();
-              router.replace("/login");
-            }}
-            className="ml-auto shrink-0 rounded-chip px-2 py-1.5 text-sm text-muted hover:text-fg"
-          >
-            Sign out
-          </button>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <ThemeToggle />
+            <button
+              onClick={() => {
+                if (AUTH_MODE === "cognito") {
+                  signOut(); // by way of Cognito's sign-out, which ends its session too
+                  return;
+                }
+                clearSession();
+                router.replace("/login");
+              }}
+              className="rounded-chip px-2 py-1.5 text-sm text-muted hover:text-fg"
+            >
+              Sign out
+            </button>
+          </div>
         </div>
       </header>
 

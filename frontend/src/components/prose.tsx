@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SiteFooter } from "./SiteFooter";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function Rule() {
   return <hr className="my-11 border-0 border-t border-[var(--line)]" />;
@@ -32,6 +33,7 @@ export function ProsePage({ here, children }: { here: string; children: ReactNod
           <span aria-current="page" className="text-[var(--ink-3)]">
             {here}
           </span>
+          <ThemeToggle className="ml-auto" />
         </nav>
         {children}
       </main>
