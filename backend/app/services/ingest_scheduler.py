@@ -25,6 +25,14 @@ interrupted and releases the lock, and the process waits for that for up to
 INGEST_SHUTDOWN_GRACE_S. If it has not finished by then the process exits
 anyway: the thread is a daemon, the database rolls the transaction back when
 the connection drops, and the next ingest anywhere marks the run interrupted.
+
+The nightly jobs (JOBS below: ghosting, and anything else that must happen
+once a day) hang off the same loop and get the same properties from it. Each
+is due when job_runs has no successful run of it inside its interval, so a
+container that was down catches up rather than skipping a day; they run under
+their own advisory lock, so two processes never run them at once and a long
+ingest never holds them up; a job that fails is recorded and retried at the
+next check, without stopping the others.
 """
 
 from __future__ import annotations
@@ -33,15 +41,17 @@ import asyncio
 import logging
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app import config
 from app.database import SessionLocal
-from app.models import IngestRun
+from app.models import IngestRun, JobRun
+from app.services import timeline
 from app.sources import backfill, base
 from app.sources.backfill import RunResult
 from app.sources.base import Source
@@ -166,6 +176,111 @@ def run_due(
 
 
 # --------------------------------------------------------------------------- #
+# Nightly jobs, on the same loop
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class Job:
+    name: str
+    every: timedelta
+    # (db, now) -> how many rows it changed. Commits its own work.
+    run: Callable[[Session, datetime], int]
+
+
+JOBS: dict[str, Job] = {
+    job.name: job for job in (Job("ghost", timedelta(hours=24), timeline.ghost_stale_applications),)
+}
+
+# Not the ingest lock: a long refresh must not hold the nightly jobs up, nor
+# the other way round. Each still runs in one process at a time.
+JOBS_LOCK_KEY = (5174, 1)
+
+
+def due_jobs(db: Session, jobs: dict[str, Job], now: datetime | None = None) -> list[str]:
+    """Jobs with no successful run inside their interval. One query."""
+    now = now or datetime.now(UTC)
+    last = {
+        job: finished
+        for job, finished in db.execute(
+            select(JobRun.job, func.max(JobRun.finished_at))
+            .where(
+                JobRun.job.in_(list(jobs)),
+                JobRun.error.is_(None),
+                JobRun.finished_at.is_not(None),
+            )
+            .group_by(JobRun.job)
+        )
+    }
+    return [
+        name
+        for name, job in jobs.items()
+        if last.get(name) is None or now - last[name] >= job.every
+    ]
+
+
+def _run_job(db: Session, job: Job, now: datetime) -> None:
+    run = JobRun(job=job.name, started_at=datetime.now(UTC))
+    db.add(run)
+    db.commit()
+    try:
+        run.affected = job.run(db, now)
+        run.finished_at = datetime.now(UTC)
+        db.commit()
+        log.info("job finished", extra={"job": job.name, "affected": run.affected})
+    except Exception as exc:  # noqa: BLE001 - one job failing must not stop the others
+        db.rollback()
+        run.error = f"{type(exc).__name__}: {exc}"[:500]
+        run.finished_at = datetime.now(UTC)
+        db.commit()
+        log.exception("job failed", extra={"job": job.name})
+
+
+def run_due_jobs(
+    jobs: dict[str, Job] | None = None, now: datetime | None = None
+) -> list[str] | None:
+    """One check: run whichever nightly jobs are due. Blocking; call it off
+    the event loop. Returns the names it ran ([] when none was due), or None
+    when another process held the lock and this one stood down."""
+    jobs = JOBS if jobs is None else jobs
+    now = now or datetime.now(UTC)
+    if base.cancel.is_set():
+        return []
+
+    _in_flight.set()
+    try:
+        # The common case is "nothing is due": one query, no lock round-trip.
+        with SessionLocal() as db:
+            if not due_jobs(db, jobs, now):
+                return []
+
+        with backfill.ingest_lock(wait=False, key=JOBS_LOCK_KEY) as held:
+            if not held:
+                log.info("jobs skipped: another process is running them")
+                return None
+            ran = []
+            with SessionLocal() as db:
+                # Under the lock nobody else is mid-run: an unfinished row is
+                # a process that died. It is not a success, so the job reruns.
+                db.execute(
+                    update(JobRun)
+                    .where(JobRun.finished_at.is_(None))
+                    .values(finished_at=now, error=backfill.INTERRUPTED)
+                )
+                db.commit()
+                # Looked at again under the lock: whoever held it a moment
+                # ago may have just done this work.
+                for name in due_jobs(db, jobs, now):
+                    if base.cancel.is_set():
+                        break
+                    _run_job(db, jobs[name], now)
+                    ran.append(name)
+            return ran
+    finally:
+        _in_flight.clear()
+
+
+# --------------------------------------------------------------------------- #
 # The background task
 # --------------------------------------------------------------------------- #
 
@@ -208,30 +323,36 @@ async def _in_a_thread_of_its_own(work) -> None:
 async def _loop() -> None:
     pause = max(config.INGEST_CHECK_MINUTES * 60, _MIN_CHECK_SECONDS)
     while True:
-        try:
-            # A thread, because the ingest is seconds of blocking network,
-            # parsing and SQL; on the event loop it would stall every request.
-            await _in_a_thread_of_its_own(run_due)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            # The database being down at 3 a.m. must not end automatic
-            # refresh for the life of the process. Log it and look again.
-            log.exception("ingest check failed")
+        # Each in its own try: a refresh that fails must not stop the nightly
+        # jobs, nor the other way round.
+        for check, what in ((run_due, "ingest"), (run_due_jobs, "jobs")):
+            try:
+                # A thread, because each is seconds of blocking network,
+                # parsing and SQL; on the event loop it would stall every
+                # request.
+                await _in_a_thread_of_its_own(check)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                # The database being down at 3 a.m. must not end automatic
+                # refresh for the life of the process. Log it and look again.
+                log.exception("%s check failed", what)
         await asyncio.sleep(pause)
 
 
 def start() -> asyncio.Task | None:
-    """Start the task if AUTO_INGEST is on. Call from a running event loop."""
+    """Start the task if AUTO_INGEST is on: the listings refresh and the
+    nightly jobs. Call from a running event loop."""
     base.cancel.clear()
     if not config.AUTO_INGEST:
-        log.info("automatic refresh is off (AUTO_INGEST=false)")
+        log.info("automatic refresh and nightly jobs are off (AUTO_INGEST=false)")
         return None
     log.info(
-        "automatic refresh is on",
+        "automatic refresh and nightly jobs are on",
         extra={
             "interval_hours": config.INGEST_INTERVAL_HOURS,
             "check_minutes": config.INGEST_CHECK_MINUTES,
+            "jobs": sorted(JOBS),
         },
     )
     return asyncio.create_task(_loop(), name="ingest-scheduler")

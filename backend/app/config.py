@@ -250,14 +250,16 @@ SOURCE_FETCH_TIMEOUT_S = float(os.getenv("SOURCE_FETCH_TIMEOUT_S", "60"))
 # would otherwise mark the whole board closed in one run. 0 disables the guard.
 DEACTIVATE_GUARD_RATIO = float(os.getenv("DEACTIVATE_GUARD_RATIO", "0.5"))
 
-# --- Automatic refresh ---
+# --- Automatic refresh and nightly jobs ---
 # The API refreshes the listings itself: a background task checks each source
 # and re-runs the backfill for any whose last successful run is older than
-# INGEST_INTERVAL_HOURS. On by default in dev, where nothing else would do it.
-# In production it has to be said out loud, either way: the recommended setup
-# is AUTO_INGEST=true on the one always-on task, and the alternative is a
-# scheduled job outside the API with this set to false. Left unset in prod it
-# is off, so that nothing pulls twice by accident.
+# INGEST_INTERVAL_HOURS. The same task runs the nightly jobs (ghosting, and
+# the rest of ingest_scheduler.JOBS). On by default in dev, where nothing else
+# would do it. In production it has to be said out loud, either way: the
+# recommended setup is AUTO_INGEST=true on the one always-on task, and the
+# alternative is something outside the API running the backfill and every
+# app.jobs module on a schedule, with this set to false. Left unset in prod
+# it is off, so that nothing pulls twice by accident.
 AUTO_INGEST = os.getenv("AUTO_INGEST", "true" if APP_ENV == "dev" else "false").lower() == "true"
 # The upstream lists change through the day but a student checks daily. Much
 # under 24 and every laptop running this re-downloads 12 MB for nothing; much
@@ -536,8 +538,8 @@ def production_problems(
     if not auto_ingest_set:
         problems.append(
             "AUTO_INGEST is not set. Say which: true, and this service refreshes the "
-            "listings itself every day; or false, and something else must. Unset, the "
-            "listings would silently never refresh."
+            "listings and runs the nightly jobs itself every day; or false, and something "
+            "else must. Unset, the listings would silently never refresh."
         )
     return problems
 

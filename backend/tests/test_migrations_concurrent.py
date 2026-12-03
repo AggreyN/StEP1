@@ -16,9 +16,9 @@ from sqlalchemy.engine import make_url
 from app import config
 
 BACKEND = Path(__file__).resolve().parent.parent
-TABLES = 18  # seventeen of the application's, and alembic_version
-HEAD = "0006"
-REVISIONS = 6
+TABLES = 19  # eighteen of the application's, and alembic_version
+HEAD = "0007"
+REVISIONS = 7
 
 
 @pytest.fixture()

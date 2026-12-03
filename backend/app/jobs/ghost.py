@@ -1,9 +1,13 @@
-"""Nightly ghosting rule (§6), runnable by hand or from a scheduler:
+"""Nightly ghosting rule (§6), by hand:
 
     python -m app.jobs.ghost
 
 Writes a source='system' 'ghosted' event for every application that has sat
 in applied|acknowledged with no status event for GHOST_AFTER_DAYS.
+
+In production the API runs this itself, nightly, from the same background
+loop as the listings refresh (services/ingest_scheduler.JOBS). This entry
+point is for running it now, or for a deployment with AUTO_INGEST=false.
 """
 
 from __future__ import annotations

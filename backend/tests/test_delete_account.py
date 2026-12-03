@@ -47,7 +47,7 @@ OWNED = {
     "base_resumes": "user_id = :u",
     "tailored_resumes": "user_id = :u",
 }
-SHARED = {"postings", "companies", "ingest_runs"}
+SHARED = {"postings", "companies", "ingest_runs", "job_runs"}
 
 
 def rows(user_id: int) -> dict[str, int]:
