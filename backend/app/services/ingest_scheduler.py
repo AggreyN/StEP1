@@ -188,8 +188,21 @@ class Job:
     run: Callable[[Session, datetime], int]
 
 
+def _chat_retention(db: Session, now: datetime) -> int:
+    # Imported here: services.chat reaches this module through its tools
+    # (chat_tools -> board -> ingest_scheduler), so a top-level import is a cycle.
+    from app.services import chat
+
+    return chat.drop_stale(db, now)
+
+
 JOBS: dict[str, Job] = {
-    job.name: job for job in (Job("ghost", timedelta(hours=24), timeline.ghost_stale_applications),)
+    job.name: job
+    for job in (
+        Job("ghost", timedelta(hours=24), timeline.ghost_stale_applications),
+        # The privacy policy promises this one.
+        Job("chat_retention", timedelta(hours=24), _chat_retention),
+    )
 }
 
 # Not the ingest lock: a long refresh must not hold the nightly jobs up, nor
