@@ -182,9 +182,7 @@ def test_digest_needs_an_unsubscribe_secret_once_a_sender_is_set():
     assert problems(ses_sender="") == []  # the feature is off; nothing to check
     problem = only(ses_sender="digest@step1careers.com")
     assert problem.startswith("SES_SENDER is set")
-    assert problems(
-        ses_sender="digest@step1careers.com", digest_unsubscribe_secret="k" * 48
-    ) == []
+    assert problems(ses_sender="digest@step1careers.com", digest_unsubscribe_secret="k" * 48) == []
     short = only(ses_sender="digest@step1careers.com", digest_unsubscribe_secret="short")
     assert short.startswith("DIGEST_UNSUBSCRIBE_SECRET is 5 characters")
 
