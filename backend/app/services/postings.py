@@ -7,14 +7,67 @@ render its buttons without a second request.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app import limits
-from app.models import Application, MatchScore, Posting, SavedPosting
+from app.models import INTEREST_ROLES, Application, MatchScore, Posting, Profile, SavedPosting
 from app.schemas import ApplicationRef, CompanyOut, PostingOut, SalaryOut
-from app.sources.roles import ROLE_LABELS
+from app.services import dedupe
+from app.sources.roles import OTHER, ROLE_LABELS
+
+# Roles the feed can be narrowed to: every field a student can rank, and the
+# classifier's catch-all.
+FILTERABLE_ROLES = frozenset({*INTEREST_ROLES, OTHER})
+
+
+def escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def feed_conditions(
+    profile: Profile,
+    *,
+    roles: Sequence[str] = (),
+    location: str | None = None,
+    term: str | None = None,
+    min_score: int | None = None,
+    remote: bool | None = None,
+    kind: str | None = None,
+) -> list:
+    """Which of a user's scored postings their feed shows, with its filters,
+    as WHERE conditions over Posting joined to MatchScore. The feed route and
+    the assistant's search_feed both build on this, so the assistant can
+    never describe a feed the page would not show. Arguments are trusted:
+    each caller validates its own input first."""
+    conditions = [
+        MatchScore.user_id == profile.user_id,
+        # Filtered on read: a posting that closed since scoring drops out now,
+        # not at the next rescore.
+        Posting.active.is_(True),
+        Posting.is_visible.is_(True),
+        dedupe.SHOWN,
+    ]
+    if roles:
+        conditions.append(Posting.roles.overlap(list(roles)))
+    if location and location.strip():
+        loc = func.unnest(Posting.locations).column_valued("loc")
+        pattern = f"%{escape_like(location.strip())}%"
+        conditions.append(select(1).where(loc.ilike(pattern, escape="\\")).exists())
+    if term and term.strip():
+        conditions.append(Posting.terms.any(term.strip()))
+    if min_score is not None:
+        conditions.append(MatchScore.score >= min_score)
+    if remote:
+        conditions.append(Posting.is_remote.is_(True))
+    # looking_for is already a hard filter (only those kinds are scored);
+    # this narrows within it, and again on read in case scores predate a change.
+    kinds = [k for k in (profile.looking_for or ["internship"]) if kind in (None, k)]
+    conditions.append(Posting.kind.in_(kinds))
+    return conditions
 
 
 def get_by_public_id(db: Session, public_id: str) -> Posting:

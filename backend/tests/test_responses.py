@@ -189,6 +189,18 @@ def test_a_whole_session_leaks_nothing(client, monkeypatch):
             "/profile/digest", json={"opt_in": True}, headers=me
         ),
         ("GET", "/unsubscribe/digest"): client.get(f"/unsubscribe/digest?token={unsub_token}"),
+        ("POST", "/chat"): (
+            chatted := client.post(
+                "/chat", json={"message": "Which applications have gone quiet?"}, headers=me
+            )
+        ),
+        ("GET", "/chat/conversations"): client.get("/chat/conversations", headers=me),
+        ("GET", "/chat/conversations/{conversation_id}"): client.get(
+            f"/chat/conversations/{chatted.json()['conversation_id']}", headers=me
+        ),
+        ("DELETE", "/chat/conversations/{conversation_id}"): client.delete(
+            f"/chat/conversations/{chatted.json()['conversation_id']}", headers=me
+        ),
         ("POST", "/profile/resume/presign"): client.post(
             "/profile/resume/presign",
             json={"filename": "r.pdf", "content_type": "application/pdf", "size": 4096},

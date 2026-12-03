@@ -108,6 +108,16 @@ async def too_many_requests(request: Request, exc: RateLimitExceeded) -> JSONRes
     )
 
 
+def used_a_lot(what: str, seconds: int) -> JSONResponse:
+    """429 for a per-person daily allowance (see take()), saying when to come
+    back, with the number in Retry-After."""
+    return JSONResponse(
+        status_code=429,
+        content={"detail": f"You've used {what} a lot today. Try again {wait_in_words(seconds)}."},
+        headers={"Retry-After": str(seconds)},
+    )
+
+
 def take(limit: str, *keys: tuple[str, ...]) -> int | None:
     """Count one use against `limit` for each key, if every key has room.
     Returns None when allowed (and counted), or the seconds until the

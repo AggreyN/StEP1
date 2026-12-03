@@ -13,6 +13,7 @@ import functools
 import os
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,8 @@ os.environ["INGEST_CHECK_MINUTES"] = "30"
 _TABLES = (
     "application_events, applications, saved_postings, match_scores, profile_interests, "
     "profiles, resume_uploads, outreach_messages, contacts, integrations, users, postings, "
-    "companies, ingest_runs, reviews, base_resumes, tailored_resumes, job_runs"
+    "companies, ingest_runs, reviews, base_resumes, tailored_resumes, job_runs, "
+    "chat_messages, chat_conversations"
 )
 
 
@@ -137,6 +139,109 @@ def profile_body() -> dict:
     import copy
 
     return copy.deepcopy(PROFILE)
+
+
+# ---------------------------------------------------------------------------
+# Bedrock, faked at the boto3 client: services/llm.py's request building,
+# retry and error handling all run; nothing leaves the machine.
+# ---------------------------------------------------------------------------
+
+
+class FakeBedrock:
+    """Answers each converse() with the next outcome; an exception is raised."""
+
+    def __init__(self, *outcomes):
+        self.outcomes = list(outcomes)
+        self.requests: list[dict] = []
+
+    def converse(self, **request):
+        self.requests.append(request)
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+def throttled(code: str = "ThrottlingException"):
+    from botocore.exceptions import ClientError
+
+    return ClientError({"Error": {"Code": code, "Message": "slow down"}}, "Converse")
+
+
+@pytest.fixture()
+def bedrock(monkeypatch):
+    """bedrock(*outcomes) installs a FakeBedrock and returns it."""
+    from app import config
+    from app.services import llm
+
+    monkeypatch.setattr(config, "LLM_BACKEND", "bedrock")
+    monkeypatch.setattr(llm, "_RETRY_PAUSE_S", 0)
+
+    def install(*outcomes):
+        fake = FakeBedrock(*outcomes)
+        monkeypatch.setattr(llm, "_bedrock", lambda: fake)
+        return fake
+
+    return install
+
+
+# ---------------------------------------------------------------------------
+# The assistant: two people with one of everything, and its tool results.
+# ---------------------------------------------------------------------------
+
+ALPHA_NOTE = "alpha-private-note-7f3"
+BRAVO_NOTE = "bravo-private-note-2c9"
+
+
+@dataclass
+class Two:
+    a: dict
+    a_id: int
+    a_app: int
+    b: dict
+    b_id: int
+    b_app: int
+
+
+def _chat_person(client, email: str, note: str, saved: str, applied: str):
+    headers = register(client, email=email)
+    onboard(client, headers)
+    client.post(f"/saved/{saved}", headers=headers)
+    app_id = client.post("/applications", json={"posting_id": applied}, headers=headers)
+    app_id = app_id.json()["id"]
+    client.post(
+        f"/applications/{app_id}/events", json={"kind": "note", "note": note}, headers=headers
+    )
+    client.get("/feed", headers=headers)  # scores current
+    return headers, client.get("/me", headers=headers).json()["id"], app_id
+
+
+@pytest.fixture()
+def two(client) -> Two:
+    """alpha and bravo, each onboarded with a saved posting, an application
+    and a private note on it. No posting is shared between them."""
+    seed([make_row(s, f"Intern {s.upper()}", f"Co {s.upper()}") for s in "abcd"])
+    a = _chat_person(client, "alpha@example.com", ALPHA_NOTE, "simplify:a", "simplify:b")
+    b = _chat_person(client, "bravo@example.com", BRAVO_NOTE, "simplify:c", "simplify:d")
+    return Two(*a, *b)
+
+
+def fenced_json(text: str):
+    """The JSON inside a fenced tool result."""
+    import json
+    import re
+
+    match = re.fullmatch(r"<tool_result>\n(.*)\n</tool_result>", text, re.S)
+    assert match, text
+    return json.loads(match.group(1))
+
+
+def run_tool(db, user_id: int, name: str, args=None):
+    """chat_tools.run, unfenced: (the data, whether it ran)."""
+    from app.services import chat_tools
+
+    text, ok = chat_tools.run(db, user_id, name, {} if args is None else args)
+    return fenced_json(text), ok
 
 
 def register(client, email="ada@umd.edu", password="correct-horse", name="Ada") -> dict:

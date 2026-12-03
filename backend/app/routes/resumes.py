@@ -24,14 +24,13 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app import config, limits
 from app.deps import current_user, get_db
 from app.models import BaseResumeDoc, Posting, Profile, TailoredResume, User
-from app.ratelimit import take, wait_in_words
+from app.ratelimit import take, used_a_lot
 from app.schemas import (
     BaseResume,
     ResumeFullOut,
@@ -54,14 +53,6 @@ NO_BASE = "Set up your base resume first."
 NOT_THERE = "That resume doesn't exist."
 
 
-def _too_many(what: str, seconds: int) -> JSONResponse:
-    return JSONResponse(
-        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        content={"detail": f"You've used {what} a lot today. Try again {wait_in_words(seconds)}."},
-        headers={"Retry-After": str(seconds)},
-    )
-
-
 def _busy() -> HTTPException:
     return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY, headers={"Retry-After": "60"})
 
@@ -78,7 +69,7 @@ def extract_base(user: User = Depends(current_user), db: Session = Depends(get_d
         raise HTTPException(status.HTTP_409_CONFLICT, NO_UPLOAD)
     wait = take(config.EXTRACT_RATE_LIMIT, ("resume-extract", str(user.id)))
     if wait is not None:
-        return _too_many("resume drafting", wait)
+        return used_a_lot("resume drafting", wait)
     try:
         return tailor.extract_base(text)
     except (llm.LLMUnavailable, llm.LLMBadOutput) as exc:
@@ -152,7 +143,7 @@ def tailor_resume(
         job_text = body.job_text.strip()
     wait = take(config.TAILOR_RATE_LIMIT, ("tailor", str(user.id)))
     if wait is not None:
-        return _too_many("tailoring", wait)
+        return used_a_lot("tailoring", wait)
     try:
         result = tailor.tailor(BaseResume.model_validate(row.doc), job_text, posting_meta)
     except (llm.LLMUnavailable, llm.LLMBadOutput) as exc:

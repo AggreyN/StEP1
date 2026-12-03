@@ -72,6 +72,7 @@ def _bodies(app_id: int) -> dict[tuple[str, str], tuple[str, dict]]:
         ),
         ("PUT", "/profile"): ("/profile", dict(PROFILE)),
         ("PATCH", "/profile/digest"): ("/profile/digest", {"opt_in": True}),
+        ("POST", "/chat"): ("/chat", {"message": "Which applications have gone quiet?"}),
         ("POST", "/profile/resume/presign"): (
             "/profile/resume/presign",
             {"filename": "resume.pdf", "content_type": "application/pdf", "size": 4096},

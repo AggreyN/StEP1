@@ -89,3 +89,14 @@ RESUME_INVENTORY_CHARS_MAX = 80
 SAVED_RESUME_NAME_MAX = 80
 SAVED_RESUMES_MAX = 100  # per person
 JOB_TEXT_MAX = 20_000
+
+# --- The assistant ---
+# A question, not a document: long enough to paste a recruiter's email in,
+# short enough that one message cannot fill the model's context.
+CHAT_MESSAGE_MAX = 4000
+CHAT_TITLE_MAX = 80  # the first message, cut, names the conversation
+# Listed at once, newest first. Retention keeps the total small anyway.
+CHAT_CONVERSATIONS_LISTED = 50
+# Lookups one model reply may ask for at once. More get an error result
+# instead of running: each still needs an answer, but not a query.
+CHAT_TOOL_CALLS_PER_STEP = 5

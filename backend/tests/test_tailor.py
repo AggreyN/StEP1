@@ -13,7 +13,7 @@ import json
 import logging
 
 import pytest
-from botocore.exceptions import ClientError, ReadTimeoutError
+from botocore.exceptions import ReadTimeoutError
 
 from app import config, limits
 from app.ratelimit import limiter
@@ -24,6 +24,7 @@ from tests.conftest import (
     register,
     resume_doc,
     seed,
+    throttled,
     upload_resume,
 )
 
@@ -272,19 +273,6 @@ def test_the_job_is_delimited_data():
 # --------------------------------------------------------------------------- #
 
 
-class FakeBedrock:
-    def __init__(self, *outcomes):
-        self.outcomes = list(outcomes)
-        self.requests: list[dict] = []
-
-    def converse(self, **request):
-        self.requests.append(request)
-        outcome = self.outcomes.pop(0)
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
-
-
 def answer_with(payload: dict, stop: str = "tool_use") -> dict:
     return {
         "stopReason": stop,
@@ -292,23 +280,6 @@ def answer_with(payload: dict, stop: str = "tool_use") -> dict:
         "usage": {"inputTokens": 1200, "outputTokens": 300, "cacheReadInputTokens": 0,
                   "cacheWriteInputTokens": 0},
     }  # fmt: skip
-
-
-def throttled(code: str = "ThrottlingException") -> ClientError:
-    return ClientError({"Error": {"Code": code, "Message": "slow down"}}, "Converse")
-
-
-@pytest.fixture()
-def bedrock(monkeypatch):
-    monkeypatch.setattr(config, "LLM_BACKEND", "bedrock")
-    monkeypatch.setattr(llm, "_RETRY_PAUSE_S", 0)
-
-    def install(*outcomes):
-        fake = FakeBedrock(*outcomes)
-        monkeypatch.setattr(llm, "_bedrock", lambda: fake)
-        return fake
-
-    return install
 
 
 def call():

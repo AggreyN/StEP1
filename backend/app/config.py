@@ -166,6 +166,24 @@ LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "8000"))
 TAILOR_RATE_LIMIT = os.getenv("TAILOR_RATE_LIMIT", "10/day")
 EXTRACT_RATE_LIMIT = os.getenv("EXTRACT_RATE_LIMIT", "5/day")
 
+# --- In-app assistant (services/chat.py) ---
+# Its own model setting, apart from tailoring: tailoring wants the most
+# careful model available, chat the cheapest fast one. Haiku 4.5 is the one
+# whose Bedrock agreement this account has accepted; a newer Haiku is listed
+# but cannot be called until that is done in the console.
+CHAT_MODEL_ID = os.getenv("CHAT_MODEL_ID", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
+# One reply, not an essay.
+CHAT_MAX_TOKENS = int(os.getenv("CHAT_MAX_TOKENS", "1024"))
+# Tool-call rounds before it must answer with what it has. A model that keeps
+# searching with slightly different arguments is how a cent becomes a dollar.
+CHAT_MAX_STEPS = int(os.getenv("CHAT_MAX_STEPS", "4"))
+# How many earlier messages go back to the model with each new one.
+CHAT_HISTORY_TURNS = int(os.getenv("CHAT_HISTORY_TURNS", "12"))
+# Per signed-in person. Bounds a runaway loop; it is not there to ration use.
+CHAT_RATE_LIMIT = os.getenv("CHAT_RATE_LIMIT", "60/day")
+# Chat logs hold more about a person than anything else here. Keep less.
+CHAT_RETENTION_DAYS = int(os.getenv("CHAT_RETENTION_DAYS", "90"))
+
 # --- Weekly digest email ---
 # The verified SES sender address. Empty: the scheduler still runs (so the
 # ledger stays current) but send_digests() sends nothing, same convention as
@@ -303,6 +321,7 @@ def _check_rate_limits() -> None:
         "REVIEW_RATE_LIMIT",
         "TAILOR_RATE_LIMIT",
         "EXTRACT_RATE_LIMIT",
+        "CHAT_RATE_LIMIT",
     ):
         try:
             parse(globals()[name])

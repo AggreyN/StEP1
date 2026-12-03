@@ -46,6 +46,8 @@ OWNED = {
     "reviews": "user_id = :u",
     "base_resumes": "user_id = :u",
     "tailored_resumes": "user_id = :u",
+    "chat_conversations": "user_id = :u",
+    "chat_messages": "conversation_id IN (SELECT id FROM chat_conversations WHERE user_id = :u)",
 }
 SHARED = {"postings", "companies", "ingest_runs", "job_runs"}
 
@@ -99,6 +101,10 @@ def someone_with_everything(client, email: str) -> tuple[dict, int, list[Path]]:
         headers=headers,
     )
     assert saved.status_code == 201, saved.text
+    asked = client.post(
+        "/chat", json={"message": "Which applications have gone quiet?"}, headers=headers
+    )
+    assert asked.status_code == 200, asked.text
 
     with SessionLocal() as db:
         user_id = db.execute(text("SELECT id FROM users WHERE email = :e"), {"e": email}).scalar()
@@ -149,7 +155,7 @@ def test_every_table_is_accounted_for():
         cascades = [
             fk for fk in inspector.get_foreign_keys(table)
             if fk["options"].get("ondelete") == "CASCADE"
-            and fk["referred_table"] in ("users", "profiles", "applications")
+            and fk["referred_table"] in ("users", "profiles", "applications", "chat_conversations")
         ]  # fmt: skip
         assert cascades, f"{table} has no cascading foreign key back to its owner"
 

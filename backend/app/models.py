@@ -496,3 +496,46 @@ class TailoredResume(Base):
     updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
 
     posting: Mapped[Posting | None] = relationship()
+
+
+class ChatConversation(Base):
+    """One thread with the in-app assistant. `title` is the first user
+    message, truncated, set once on creation."""
+
+    __tablename__ = "chat_conversations"
+    __table_args__ = (
+        Index("ix_chat_conversations_user_last_message", "user_id", text("last_message_at DESC")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    last_message_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+    # A turn's two messages share one transaction's now(); id breaks the tie.
+    messages: Mapped[list[ChatMessage]] = relationship(
+        order_by="(ChatMessage.created_at, ChatMessage.id)", cascade="all, delete-orphan"
+    )
+
+
+class ChatMessage(Base):
+    """One turn. `tool_calls` is the list of tool names the assistant used to
+    answer, shown in the UI under the reply; null for a user message."""
+
+    __tablename__ = "chat_messages"
+    __table_args__ = (
+        Index("ix_chat_messages_conversation_created", "conversation_id", "created_at"),
+        CheckConstraint("role IN ('user', 'assistant')", name="ck_chat_messages_role"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey("chat_conversations.id", ondelete="CASCADE")
+    )
+    role: Mapped[str] = mapped_column(String(16))
+    content: Mapped[str] = mapped_column(Text)
+    tool_calls: Mapped[list | None] = mapped_column(JSONB)
+    input_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"), default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"), default=0)
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())

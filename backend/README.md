@@ -99,6 +99,7 @@ curl "http://localhost:8000/feed?page_size=5" -H "Authorization: Bearer $TOKEN"
 | Refresh every source now | `.venv/bin/python -m app.sources.backfill` |
 | Refresh one source now | `.venv/bin/python -m app.sources.backfill --source=simplify` (or `vanshb03`) |
 | Mark silent applications ghosted | `.venv/bin/python -m app.jobs.ghost` |
+| Delete assistant conversations past `CHAT_RETENTION_DAYS` | `.venv/bin/python -m app.jobs.chat_retention` |
 | Tests | `.venv/bin/pytest` |
 | Lint | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` |
 

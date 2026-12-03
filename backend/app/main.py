@@ -32,6 +32,7 @@ from app.routes import (  # noqa: E402  (logging must be configured first)
     admin,
     applications,
     auth,
+    chat,
     digest,
     feed,
     health,
@@ -188,6 +189,7 @@ def create_app(*, prod: bool = config.APP_ENV == "prod") -> FastAPI:
         admin,
         resumes,
         digest,
+        chat,
     ):
         app.include_router(module.router)
     return app
