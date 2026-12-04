@@ -19,6 +19,9 @@ import type {
   AdminUserDetail,
   AdminUserRow,
   BaseResume,
+  ChatConversation,
+  ChatConversationDetail,
+  ChatReply,
   FeedFilters,
   FeedSort,
   ResumeDoc,
@@ -224,6 +227,33 @@ export async function putProfile(
 ): Promise<ProfileAccepted & { retryAfter: number }> {
   const res = await send("PUT", "/profile", { body: input });
   return { ...(res.body as ProfileAccepted), retryAfter: retryAfterOf(res.headers, 1) };
+}
+
+// ---------- the assistant ----------
+
+/** One message in; the assistant's answer out. No conversation id starts one. */
+export function sendChat(message: string, conversationId?: number) {
+  return json<ChatReply>("POST", "/chat", {
+    body: conversationId === undefined ? { message } : { message, conversation_id: conversationId },
+  });
+}
+
+export async function getChatConversations(): Promise<ChatConversation[]> {
+  return (await json<{ items: ChatConversation[] }>("GET", "/chat/conversations")).items;
+}
+
+/** null when it doesn't exist any more (deleted, or past retention). */
+export async function getChatConversation(id: number): Promise<ChatConversationDetail | null> {
+  try {
+    return await json<ChatConversationDetail>("GET", `/chat/conversations/${id}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export async function deleteChatConversation(id: number): Promise<void> {
+  await send("DELETE", `/chat/conversations/${id}`);
 }
 
 export async function getDigestPrefs(): Promise<{ optIn: boolean }> {

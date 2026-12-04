@@ -33,11 +33,15 @@ import statsData from "./stats.json";
 import reviewsData from "./reviews.json";
 import baseResumeData from "./base-resume.json";
 import tailorData from "./tailor.json";
+import chatData from "./chat.json";
 import adminUsersData from "./admin-users.json";
 import type {
   ApplicationDetail,
   ApplicationEvent,
   BaseResume,
+  ChatConversationDetail,
+  ChatMessage,
+  ChatTool,
   PostingKind,
   ResumeDoc,
   ResumeFull,
@@ -98,6 +102,8 @@ interface Account {
   resumes?: ResumeFull[];
   /** Opted into the weekly digest email. */
   digestOptIn?: boolean;
+  /** Conversations with the assistant. Go with the account, as on the server. */
+  chats?: ChatConversationDetail[];
 }
 interface State {
   users: Record<string, MockUser>;
@@ -785,6 +791,55 @@ function resumeRoutes(
       suggested_name: "Tailored resume",
     });
   }
+  // ---- the assistant ----
+  if (path === "/chat" && method === "POST") {
+    const message = typeof body?.message === "string" ? body.message.trim() : "";
+    if (!message) return err(422, "message: write something before sending");
+    if (message.length > 4000) return err(422, "message: must be at most 4,000 characters");
+    const chats = (mine.chats ??= []);
+    const wanted = body?.conversation_id;
+    let convo = wanted == null ? undefined : chats.find((c) => c.id === wanted);
+    if (wanted != null && !convo) return err(404, "That conversation doesn't exist.");
+    const lower = message.toLowerCase();
+    const canned =
+      chatData.replies.find((r) => r.match.some((w) => lower.includes(w))) ?? chatData.fallback;
+    const now = nowIso();
+    if (!convo) {
+      const flat = message.split(/\s+/).join(" ");
+      const title = flat.length <= 80 ? flat : `${flat.slice(0, 80).trimEnd()}...`;
+      convo = { id: s.nextId++, title, created_at: now, last_message_at: now, messages: [] };
+      chats.push(convo);
+    }
+    const reply: ChatMessage = {
+      role: "assistant",
+      content: canned.content,
+      created_at: now,
+      looked_at: canned.looked_at as ChatTool[],
+    };
+    convo.messages.push({ role: "user", content: message, created_at: now, looked_at: [] }, reply);
+    convo.last_message_at = now;
+    persist();
+    return ok({ conversation_id: convo.id, message: reply, looked_at: reply.looked_at });
+  }
+  if (path === "/chat/conversations" && method === "GET") {
+    const items = [...(mine.chats ?? [])]
+      .sort((a, b) => b.last_message_at.localeCompare(a.last_message_at) || b.id - a.id)
+      .map((c) => ({ id: c.id, title: c.title, created_at: c.created_at, last_message_at: c.last_message_at }));
+    return ok({ items });
+  }
+  const chatPath = path.match(/^\/chat\/conversations\/(\d+)$/);
+  if (chatPath) {
+    const id = Number(chatPath[1]);
+    const convo = (mine.chats ?? []).find((c) => c.id === id);
+    if (!convo) return err(404, "That conversation doesn't exist.");
+    if (method === "GET") return ok(convo);
+    if (method === "DELETE") {
+      mine.chats = (mine.chats ?? []).filter((c) => c.id !== id);
+      persist();
+      return ok(null, 204);
+    }
+  }
+
   if (path === "/resumes" && method === "GET") {
     const items = [...(mine.resumes ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map(summaryOf);
     return ok({ items });
@@ -1001,13 +1056,18 @@ function forcedFailure(method: string, path: string): MockResponse | null {
           ? "You've sent a lot of reviews today. Try again tomorrow."
           : path === "/tailor"
             ? "You've tailored a lot of resumes today. Try again tomorrow."
-            : "Too many attempts. Wait a minute and try again.";
+            : path === "/chat"
+              ? "You've used the assistant a lot today. Try again in about 3 hours."
+              : "Too many attempts. Wait a minute and try again.";
       return ok({ detail }, 429, { "Retry-After": "60" });
     }
     if (status === 409 && path === "/resume/base/extract") return err(409, "Upload your resume first.");
     if (status === 409 && path === "/tailor") return err(409, "Set up your base resume first.");
     if (status === 503 && path === "/tailor") {
       return err(503, "The resume writer is busy right now. Try again in a few minutes.");
+    }
+    if (status === 503 && path === "/chat") {
+      return err(503, "The assistant is busy right now. Try again in a minute.");
     }
     return err(status, "The server had a problem. Nothing was changed. Try again.");
   } catch {
