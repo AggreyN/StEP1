@@ -101,7 +101,13 @@ test.describe("Privacy", () => {
       "the events and notes on each one",
       "No analytics, no tracking, no ads, and no cookies.",
       "browser's local storage",
-      "Nothing is sold. Nothing is shared with anyone, except the one case described under Tailored resumes below.",
+      "Nothing is sold. Nothing is shared with anyone, except the two cases described under Tailored resumes and The assistant below.",
+      "Your conversations with the assistant, if you use it.",
+      "sent to Anthropic's Claude on Amazon Bedrock",
+      "None of it is used to train models.",
+      "Your resume file is never sent, only the skills read from it.",
+      "deleted 90 days after the last message",
+      "your conversations with the assistant and all of your history immediately",
       "sent to an AI model run on Amazon Bedrock",
       "not used to train models",
       "stored with your account and deleted with it",
@@ -123,7 +129,9 @@ test.describe("Privacy", () => {
     // about half a page
     const words = (await main.innerText()).split(/\s+/).filter(Boolean).length;
     expect(words).toBeGreaterThan(200);
-    expect(words).toBeLessThan(520);
+    // Raised from 520 when the assistant's section was added: a new place
+    // your data goes is the one thing this page must not leave out to stay short.
+    expect(words).toBeLessThan(600);
     expect(await requests(page)).toEqual([]);
   });
 });
