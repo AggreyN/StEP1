@@ -1,0 +1,24 @@
+{
+  "_comment": "Canned answers for the mock assistant (NEXT_PUBLIC_API_BASE=mock), written against applications.json and profile.json so they say nothing the fixtures don't. The first reply whose `match` words appear in the message is used.",
+  "replies": [
+    {
+      "match": ["quiet", "ghost", "heard back", "haven't heard"],
+      "looked_at": ["list_applications"],
+      "content": "Two have gone quiet.\n\n- Stripe, Software Engineering Intern: still at applied, with no reply since September 20.\n- Leidos, Cyber Threat Analyst Intern: marked ghosted after 30 days with no reply.\n\nStripe is the one worth a short follow-up this week."
+    },
+    {
+      "match": ["follow up", "follow-up", "this week"],
+      "looked_at": ["list_applications", "get_application"],
+      "content": "Two things this week.\n\n1. Stripe: you applied on September 20 and have heard nothing since. A two-line note to the recruiter, restating the role and one reason you fit, is enough.\n2. GEICO: your interview is scheduled. Send a short thank-you the same day it happens.\n\nLeidos rejected the program management role, so there is nothing to chase there."
+    },
+    {
+      "match": ["new", "roles", "matching", "top field"],
+      "looked_at": ["get_profile", "search_feed"],
+      "content": "Your top field is Software Engineering, and your feed has software roles posted this week. Open Matches, filter to Software Engineering and sort by best match to see them first."
+    }
+  ],
+  "fallback": {
+    "looked_at": [],
+    "content": "This is the mock assistant, so it only knows a few questions. Try one of the suggestions to see how answers look."
+  }
+}

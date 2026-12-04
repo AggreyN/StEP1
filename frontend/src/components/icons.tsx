@@ -37,6 +37,14 @@ export const FilterIcon = ({ className = "" }: P) => (
     <path strokeLinecap="round" d="M3 5h14M6 10h8M8.5 15h3" />
   </svg>
 );
+export const ChatIcon = ({ className = "" }: P) => (
+  <svg viewBox="0 0 20 20" className={`${base} ${className}`} aria-hidden fill="none" stroke="currentColor" strokeWidth={1.5}>
+    <path
+      strokeLinejoin="round"
+      d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9.5L6 16.5v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"
+    />
+  </svg>
+);
 export const SunIcon = ({ className = "" }: P) => (
   <svg viewBox="0 0 20 20" className={`${base} ${className}`} aria-hidden fill="none" stroke="currentColor" strokeWidth={1.5}>
     <circle cx="10" cy="10" r="3.4" />

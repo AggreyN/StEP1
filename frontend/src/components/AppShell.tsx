@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { clearSession, signOut } from "@/lib/auth";
 import { AUTH_MODE } from "@/lib/config";
 import { useMe } from "@/lib/me";
+import { ChatPanel, setChatOpen, useChatOpen } from "./ChatPanel";
+import { ChatIcon } from "./icons";
 import { SiteFooter } from "./SiteFooter";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -37,6 +39,8 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   // Profile page instead, so the tab bar keeps five items.
   const me = useMe();
   const desktopNav = me?.is_admin ? [...NAV, { href: "/admin", label: "Admin" }] : NAV;
+  const chatOpen = useChatOpen();
+  const askButton = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="flex min-h-screen flex-col pb-14 sm:pb-0">
@@ -68,6 +72,17 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
             ))}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1">
+            <button
+              ref={askButton}
+              type="button"
+              onClick={() => setChatOpen(!chatOpen)}
+              aria-expanded={chatOpen}
+              data-testid="chat-open"
+              className="inline-flex items-center gap-1.5 rounded-chip px-2 py-1.5 text-sm text-muted hover:text-fg"
+            >
+              <ChatIcon />
+              Ask
+            </button>
             <ThemeToggle />
             <button
               onClick={() => {
@@ -108,6 +123,15 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
           </Link>
         ))}
       </nav>
+
+      {chatOpen && (
+        <ChatPanel
+          onClose={() => {
+            setChatOpen(false);
+            askButton.current?.focus();
+          }}
+        />
+      )}
     </div>
   );
 }

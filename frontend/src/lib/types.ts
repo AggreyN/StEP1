@@ -331,3 +331,40 @@ export interface ResumeFileLink {
   filename: string;
   expires_at: string;
 }
+
+// ---------- the assistant ----------
+
+/** The read-only lookups the assistant can make; `looked_at` lists these. */
+export type ChatTool =
+  | "get_profile"
+  | "list_applications"
+  | "get_application"
+  | "list_saved"
+  | "search_feed"
+  | "get_board_stats";
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+  /** What an answer was built from. Empty for the user's own messages. */
+  looked_at: ChatTool[];
+}
+
+/** POST /chat */
+export interface ChatReply {
+  conversation_id: number;
+  message: ChatMessage;
+  looked_at: ChatTool[];
+}
+
+export interface ChatConversation {
+  id: number;
+  title: string;
+  created_at: string;
+  last_message_at: string;
+}
+
+export interface ChatConversationDetail extends ChatConversation {
+  messages: ChatMessage[];
+}
