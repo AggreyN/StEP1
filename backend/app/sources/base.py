@@ -1,7 +1,7 @@
 """The one shape every source normalizes into (§2.5), and the Source interface.
 
 Sources only fetch and normalize. Classification (roles.py) and persistence
-(backfill.py) happen once, here and downstream, so adding Adzuna or USAJobs
+(backfill.py) happen once, here and downstream, so adding USAJobs
 later is one new normalizer and nothing else.
 """
 
@@ -14,8 +14,10 @@ import threading
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
+
+from app.sources.roles import TECH
 
 _REMOTE = re.compile(r"\bremote\b", re.I)
 _WS = re.compile(r"\s+")
@@ -46,7 +48,7 @@ def check_cancelled() -> None:
 
 @dataclass
 class NormalizedPosting:
-    source: str  # "simplify" | "vanshb03" | "adzuna" | "usajobs"
+    source: str  # "simplify", "coawp", "jobright_sales", ...: the Source.name
     source_id: str  # stable id from that source
     company_name: str
     company_url: str | None
@@ -67,6 +69,10 @@ class NormalizedPosting:
     salary_unit: str | None = None  # "hour" | "year"
     kind: str = "internship"  # "internship" | "new_grad"
     raw: dict = field(default_factory=dict)
+    # Graduating classes the posting is open to, when the list says ([2029]).
+    class_of: list[int] = field(default_factory=list)
+    # The list's own deadline. Rarely given; most firms fill on a rolling basis.
+    apply_deadline: date | None = None
 
     @property
     def dedupe_key(self) -> str:
@@ -106,11 +112,28 @@ class NormalizedPosting:
             "salary": [str(self.salary_min), str(self.salary_max), self.salary_unit],
             "kind": self.kind,
         }
+        # Only when set, so adding these fields did not change the hash of
+        # every posting from a list that has neither.
+        if self.class_of:
+            material["class_of"] = self.class_of
+        if self.apply_deadline:
+            material["apply_deadline"] = self.apply_deadline.isoformat()
         return hashlib.sha256(json.dumps(material, sort_keys=True).encode()).hexdigest()
 
 
 class Source(ABC):
     name: str
+    # The feeds every posting from this list belongs to, whatever its title
+    # (sources/verticals.py). The original lists are all tech lists.
+    verticals: tuple[str, ...] = (TECH,)
+    # Shown on a card for lists whose links go through the list's own site
+    # rather than to the employer, so a student knows a redirect is coming.
+    via: str | None = None
+
+    def verticals_for(self, category: str | None) -> tuple[str, ...]:
+        """This list's verticals for one posting. A list that mixes fields
+        says per posting, from its own category."""
+        return self.verticals
 
     @abstractmethod
     def fetch(self) -> Iterable[NormalizedPosting]:

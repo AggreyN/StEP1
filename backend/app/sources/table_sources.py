@@ -20,7 +20,7 @@ from app import config
 from app.sources import readme_table as rt
 from app.sources.base import NormalizedPosting, Source, is_remote, terms_in, url_key
 from app.sources.github_list import fetch_text
-from app.sources.roles import classify
+from app.sources.roles import BUSINESS, classify
 
 
 def _id_for(url: str) -> str:
@@ -126,6 +126,9 @@ def parse_jobright(
 class _Jobright(Source):
     repo_setting: str
     category: str
+    # Every jobright link is https://jobright.ai/jobs/info/<id>, which sends
+    # the student on to the employer.
+    via = "Jobright"
 
     def fetch(self) -> Iterable[NormalizedPosting]:
         text = fetch_text(getattr(config, self.repo_setting), "README.md", config.JOBRIGHT_BRANCH)
@@ -148,6 +151,66 @@ class JobrightProductSource(_Jobright):
     name = "jobright_product"
     repo_setting = "JOBRIGHT_PRODUCT_REPO"
     category = "Product Management"
+
+
+# The business lists. Each is a rolling window of about 100 recent roles, not
+# a board, so a role drops off a week or so after it is posted. The list says
+# which field; a title no rule recognises falls back to it (roles.py).
+class _JobrightBusiness(_Jobright):
+    verticals = (BUSINESS,)
+
+
+class JobrightAccountingSource(_JobrightBusiness):
+    name = "jobright_accounting"
+    repo_setting = "JOBRIGHT_ACCOUNTING_REPO"
+    category = "Accounting & Finance"
+
+
+class JobrightConsultingSource(_JobrightBusiness):
+    name = "jobright_consulting"
+    repo_setting = "JOBRIGHT_CONSULTING_REPO"
+    category = "Consulting"
+
+
+class JobrightMarketingSource(_JobrightBusiness):
+    name = "jobright_marketing"
+    repo_setting = "JOBRIGHT_MARKETING_REPO"
+    category = "Marketing"
+
+
+class JobrightSalesSource(_JobrightBusiness):
+    name = "jobright_sales"
+    repo_setting = "JOBRIGHT_SALES_REPO"
+    category = "Sales"
+
+
+class JobrightHRSource(_JobrightBusiness):
+    name = "jobright_hr"
+    repo_setting = "JOBRIGHT_HR_REPO"
+    category = "Human Resources"
+
+
+class JobrightManagementSource(_JobrightBusiness):
+    name = "jobright_management"
+    repo_setting = "JOBRIGHT_MANAGEMENT_REPO"
+    category = "Management"
+
+
+class JobrightLegalSource(_JobrightBusiness):
+    name = "jobright_legal"
+    repo_setting = "JOBRIGHT_LEGAL_REPO"
+    category = "Legal"
+
+
+JOBRIGHT_BUSINESS_SOURCES: tuple[type[_JobrightBusiness], ...] = (
+    JobrightAccountingSource,
+    JobrightConsultingSource,
+    JobrightMarketingSource,
+    JobrightSalesSource,
+    JobrightHRSource,
+    JobrightManagementSource,
+    JobrightLegalSource,
+)
 
 
 # --------------------------------------------------------------------------- #

@@ -76,13 +76,18 @@ def test_jobright_category_is_the_classifier_fallback():
         "| Company | Job Title | Location | Work Model | Date Posted |\n"
         "| --- | --- | --- | --- | --- |\n"
         "| **[Acme](https://acme.com)** "
-        "| **[Business Operations Intern](https://jobright.ai/jobs/info/abc)** "
+        "| **[Rotational Program Intern](https://jobright.ai/jobs/info/abc)** "
+        "| Remote, United States | Remote | Dec 30 |\n"
+        "| **[Acme](https://acme.com)** "
+        "| **[Business Operations Intern](https://jobright.ai/jobs/info/def)** "
         "| Remote, United States | Remote | Dec 30 |\n"
     )
-    (row,) = ts.parse_jobright(
+    row, ops = ts.parse_jobright(
         markdown, source="jobright_business", category="Business Analyst", today=TODAY
     )
     assert row.roles == ["data_analytics"]  # nothing in the title; the list says the field
+    # A business rule recognises this one, and the list's field still counts.
+    assert ops.roles == ["supply_chain_ops", "data_analytics"]
     assert row.is_remote is True
     # "Dec 30" with no year is the most recent one: last December.
     assert row.date_posted.date() == date(2025, 12, 30)

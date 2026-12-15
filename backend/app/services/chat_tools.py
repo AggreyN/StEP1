@@ -93,6 +93,10 @@ def _posting(p: Posting) -> dict:
         "remote": p.is_remote,
         "terms": list(p.terms or []),
         "kind": p.kind,
+        "verticals": list(p.verticals or []),
+        "class_of": list(p.class_of or []),
+        "early_program": bool(p.early_insight),
+        "apply_by": p.apply_deadline.isoformat() if p.apply_deadline else None,
         "date_posted": _iso(p.date_posted),
         "url": p.url,
         "open": bool(p.active and p.is_visible),
@@ -123,6 +127,7 @@ def get_profile(db: Session, user_id: int, args: dict) -> dict:
         "preferred_locations": list(profile.preferred_locations or []),
         "remote_ok": profile.remote_ok,
         "looking_for": list(profile.looking_for or ["internship"]),
+        "verticals": list(profile.verticals or ["tech"]),
         "ranked_interests": [
             {"rank": i.rank, "field": ROLE_LABELS[i.role]}
             for i in sorted(profile.interests, key=lambda i: i.rank)
@@ -220,6 +225,7 @@ def search_feed(db: Session, user_id: int, args: dict) -> dict:
         term=args.get("term"),
         min_score=args.get("min_score"),
         remote=args.get("remote_only"),
+        vertical=args.get("vertical"),
     )
     joined = (Posting, MatchScore.score, MatchScore.reasons)
     total = db.scalar(
@@ -315,6 +321,7 @@ TOOLS: dict[str, Tool] = {
                     },
                     "min_score": {"type": "integer", "minimum": 0, "maximum": 100},
                     "remote_only": {"type": "boolean"},
+                    "vertical": {"type": "string", "enum": ["tech", "business"]},
                 }  # fmt: skip
             ),
             search_feed,

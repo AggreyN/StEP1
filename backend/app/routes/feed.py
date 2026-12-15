@@ -56,6 +56,9 @@ def feed(
     kind: Literal["internship", "new_grad"] | None = Query(
         None, description="Narrow to one kind, within what the profile is looking for."
     ),
+    vertical: Literal["tech", "business"] | None = Query(
+        None, description="Narrow to one vertical, within the profile's."
+    ),
     sort: Literal["recent", "score"] = Query(
         "recent", description="recent: newest first (default). score: best match first."
     ),
@@ -82,6 +85,7 @@ def feed(
         min_score=min_score,
         remote=remote,
         kind=kind,
+        vertical=vertical,
     )
 
     joined = select(Posting, MatchScore.score, MatchScore.reasons).join(

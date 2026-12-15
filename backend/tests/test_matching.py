@@ -23,6 +23,8 @@ def student(**over) -> StudentView:
         remote_ok=False,
         target_terms=["Summer 2027"],
         degree_level="Bachelor's",
+        verticals=["tech"],
+        grad_year=None,
     )
     for key, value in over.items():
         setattr(profile, key, value)
@@ -42,6 +44,8 @@ def posting(**over):
         date_posted=NOW,
         applied_here=False,
         saved_here=False,
+        class_of=None,
+        early_insight=False,
     )
     return SimpleNamespace(**(row | over))
 

@@ -5,7 +5,7 @@ against. Field names here are load-bearing: a rename is a broken merge on the
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -168,8 +168,10 @@ class InterestIn(RequestModel):
     @classmethod
     def _known_role(cls, v: str) -> str:
         if v not in INTEREST_ROLES:
+            # Not the whole list: with the business families it is longer
+            # than any error should be. The keys are the frontend's own.
             raise ValueError(
-                f"unknown role '{echo(v)}'; expected one of {', '.join(INTEREST_ROLES)}"
+                f"unknown role '{echo(v)}'; expected a role key such as software or ib_mna"
             )
         return v
 
@@ -205,6 +207,19 @@ class ProfileIn(RequestModel):
     # Which kinds of posting to be offered. Absent -> left as it was
     # (internships only, for a new profile).
     looking_for: list[Literal["internship", "new_grad"]] | None = None
+    # Which feeds: tech, business or both. Absent -> left as it was (tech,
+    # for a new profile).
+    verticals: list[Literal["tech", "business"]] | None = None
+
+    @field_validator("verticals")
+    @classmethod
+    def _verticals(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return None
+        kept = [k for k in ("tech", "business") if k in v]
+        if not kept:
+            raise ValueError("pick at least one: tech, business")
+        return kept
 
     @field_validator("looking_for")
     @classmethod
@@ -283,6 +298,7 @@ class ProfileOut(BaseModel):
     preferred_locations: list[str]
     remote_ok: bool
     looking_for: list[str]
+    verticals: list[str]
     interests: list[InterestOut]
     resume: ResumeOut | None
     profile_version: int
@@ -347,7 +363,9 @@ class SalaryOut(BaseModel):
 
 
 class ReasonOut(BaseModel):
-    code: Literal["role_rank", "skills", "location", "term", "fresh", "company"]
+    code: Literal[
+        "role_rank", "skills", "location", "term", "class_of", "fresh", "company", "early"
+    ]
     label: str
     detail: str | None
 
@@ -371,6 +389,14 @@ class PostingOut(BaseModel):
     date_posted: UtcDateTime | None
     salary: SalaryOut | None
     source: str
+    # "Jobright" when the link goes through that site before the employer's.
+    via: str | None = None
+    # Tech, business or both. Both is shown as such, so feed counts that
+    # don't add up to the total read as intended.
+    verticals: list[str] = []
+    class_of: list[int] = []
+    early_insight: bool = False
+    apply_deadline: date | None = None
     kind: str
     score: int | None
     reasons: list[ReasonOut]

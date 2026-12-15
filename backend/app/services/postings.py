@@ -37,6 +37,7 @@ def feed_conditions(
     min_score: int | None = None,
     remote: bool | None = None,
     kind: str | None = None,
+    vertical: str | None = None,
 ) -> list:
     """Which of a user's scored postings their feed shows, with its filters,
     as WHERE conditions over Posting joined to MatchScore. The feed route and
@@ -67,6 +68,11 @@ def feed_conditions(
     # this narrows within it, and again on read in case scores predate a change.
     kinds = [k for k in (profile.looking_for or ["internship"]) if kind in (None, k)]
     conditions.append(Posting.kind.in_(kinds))
+    # The same for verticals. Read off the copy shown, which carries every
+    # copy's verticals (dedupe.py), so a tech list's copy of a business role
+    # is still found under business.
+    wanted = [v for v in (profile.verticals or ["tech"]) if vertical in (None, v)]
+    conditions.append(Posting.verticals.overlap(wanted))
     return conditions
 
 
@@ -85,6 +91,15 @@ def get_by_public_id(db: Session, public_id: str) -> Posting:
     if posting is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That posting doesn't exist.")
     return posting
+
+
+def _via(source: str) -> str | None:
+    """The site a list's links go through first, for lists that don't link
+    straight to the employer."""
+    from app.sources.backfill import ALL_SOURCES
+
+    found = ALL_SOURCES.get(source)
+    return found.via if found else None
 
 
 def _salary(p: Posting) -> SalaryOut | None:
@@ -154,6 +169,11 @@ def serialize(
                 date_posted=p.date_posted,
                 salary=_salary(p),
                 source=p.source,
+                via=_via(p.source),
+                verticals=list(p.verticals or []),
+                class_of=list(p.class_of or []),
+                early_insight=bool(p.early_insight),
+                apply_deadline=p.apply_deadline,
                 kind=p.kind or "internship",
                 score=score,
                 reasons=reasons,

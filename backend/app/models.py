@@ -22,7 +22,7 @@ elsewhere (see the final report / README for the full list):
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -30,6 +30,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Computed,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -96,6 +97,12 @@ class User(Base):
 
 class Profile(Base):
     __tablename__ = "profiles"
+    __table_args__ = (
+        CheckConstraint(
+            "cardinality(verticals) >= 1 AND verticals <@ ARRAY['tech', 'business']::text[]",
+            name="ck_profiles_verticals",
+        ),
+    )
 
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -115,6 +122,11 @@ class Profile(Base):
         ARRAY(Text), server_default=text("'{}'"), default=list
     )
     remote_ok: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
+    # Which feeds: tech, business or both. Matching only offers postings in
+    # one of them.
+    verticals: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), server_default=text("'{tech}'"), default=lambda: ["tech"]
+    )
     # Internships, new-grad roles, or both. Matching only offers these kinds.
     looking_for: Mapped[list[str]] = mapped_column(
         ARRAY(Text), server_default=text("'{internship}'"), default=lambda: ["internship"]
@@ -223,6 +235,8 @@ class Posting(Base):
         Index("ix_postings_company_id", "company_id"),
         Index("ix_postings_dedupe_key", "dedupe_key"),
         Index("ix_postings_title_key", "title_key"),
+        Index("ix_postings_verticals", "verticals", postgresql_using="gin"),
+        Index("ix_postings_class_of", "class_of", postgresql_using="gin"),
         CheckConstraint("kind IN ('internship', 'new_grad')", name="ck_postings_kind"),
     )
 
@@ -258,6 +272,14 @@ class Posting(Base):
     dedupe_key: Mapped[str | None] = mapped_column(Text)
     title_key: Mapped[str | None] = mapped_column(Text)
     canonical_id: Mapped[int | None] = mapped_column(BigInteger)
+    # Tech, business or both (sources/verticals.py). Derived at ingest; the
+    # copy shown for a group carries the union of its copies' (dedupe.py).
+    verticals: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    # Graduating classes it is open to, when the list says. NULL: anyone.
+    class_of: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
+    # An insight week, sophomore program or similar (sources/eligibility.py).
+    early_insight: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    apply_deadline: Mapped[date | None] = mapped_column(Date)
     search_tsv: Mapped[str] = mapped_column(
         TSVECTOR,
         Computed(

@@ -1,6 +1,6 @@
 """Deterministic matching — §4 of docs/ARCHITECTURE.md.
 
-Hard filters remove postings; six weighted components score what is left.
+Hard filters remove postings; weighted components score what is left.
 Every point on screen traces to a rule here, and every component that earns
 points says why in `reasons`.
 
@@ -8,8 +8,15 @@ points says why in `reasons`.
     Skills overlap   20   share of the skills the posting names that you have
     Location         15   same metro 15, same state 10, remote (if you're open to it) 15
     Term precision   15   exact target term 15, adjacent term 8
+    Class year       15   open to your graduating class 15, the class next to it 8
     Freshness        10   10 * exp(-days_since_posted / 30)
     Company signal   10   you saved or applied to another role at this company
+    Early program    10   an insight week or sophomore program, and you're a
+                          sophomore or younger
+
+Hard filters: the posting is in one of your verticals (tech, business);
+its kind is one you want; a declared degree, term or class year is yours or
+next to it.
 
 **The score is out of what the posting could have earned.** A component is
 left out of the denominator when it could not be earned at all:
@@ -17,7 +24,10 @@ left out of the denominator when it could not be earned at all:
     skills      the posting's title names no skill, or you have none on file
     location    the posting lists no location, or you gave no preference
     term        the posting declares no term, or you gave no target terms
+    class year  the posting declares no class, or you gave no graduation year
     freshness   the posting has no date
+    early       the posting is not an early program, or you are past
+                sophomore year (no penalty either way: it only ever adds)
 
     score = round(100 * earned / earnable)
 
@@ -43,9 +53,12 @@ from app import config
 from app.models import MatchScore, Profile
 from app.services import locations, resume_parse
 from app.services.terms import term_ordinal
+from app.sources import eligibility
 from app.sources.roles import ROLE_LABELS
 
 W_ROLE, W_SKILLS, W_LOCATION, W_TERM, W_FRESH, W_COMPANY = 30, 20, 15, 15, 10, 10
+W_CLASS, W_EARLY = 15, 10
+CLASS_EXACT, CLASS_ADJACENT = 15, 8
 
 # §4 gives three points on this curve — rank 1 -> 30, rank 2 -> 24, rank 5 ->
 # 12 — which a constant step cannot satisfy (steps of 6 put rank 5 at 6).
@@ -92,6 +105,9 @@ class StudentView:
     remote_ok: bool
     term_index: dict[int, str]  # ordinal -> the student's own spelling
     degree: str | None
+    verticals: list[str] = field(default_factory=lambda: ["tech"])
+    grad_year: int | None = None
+    underclass: bool = False
 
     @classmethod
     def from_profile(cls, profile: Profile) -> StudentView:
@@ -108,6 +124,9 @@ class StudentView:
                 o: t for t in profile.target_terms or [] if (o := term_ordinal(t)) is not None
             },
             degree=normalize_degree(profile.degree_level),
+            verticals=list(profile.verticals or ["tech"]),
+            grad_year=profile.grad_year,
+            underclass=eligibility.is_underclass(profile.grad_year),
         )
 
 
@@ -159,6 +178,12 @@ def passes_filters(row, student: StudentView) -> bool:
         if ordinals and not any(
             abs(o - want) <= 1 for o in ordinals for want in student.term_index
         ):
+            return False
+    # A class year far from yours is a program you cannot apply to: business
+    # recruiting runs a year or more ahead, so a junior and a sophomore are
+    # looking at different pools at the same moment.
+    if row.class_of and student.grad_year is not None:
+        if not any(abs(year - student.grad_year) <= 1 for year in row.class_of):
             return False
     return True
 
@@ -222,6 +247,24 @@ def score_posting(row, student: StudentView, now: datetime) -> Scored:
             reason("term", "Close to your target term", ordinals[near[0]])
         breakdown["term"] = (points, W_TERM)
 
+    # --- Class year ---
+    if row.class_of and student.grad_year is not None:
+        points = 0.0
+        if student.grad_year in row.class_of:
+            points = CLASS_EXACT
+            reason("class_of", "Open to your class", f"Class of {student.grad_year}")
+        else:
+            points = CLASS_ADJACENT
+            near = min(row.class_of, key=lambda y: abs(y - student.grad_year))
+            reason("class_of", "Open to a class next to yours", f"Class of {near}")
+        breakdown["class_of"] = (points, W_CLASS)
+
+    # --- Early program: weighted up, because these are the main way in for
+    # first- and second-years and a feed buries them among everything else ---
+    if row.early_insight and student.underclass:
+        reason("early", "Early program for first- and second-years", None)
+        breakdown["early"] = (W_EARLY, W_EARLY)
+
     # --- Freshness ---
     if row.date_posted is not None:
         days = max(0.0, (now - row.date_posted).total_seconds() / 86_400)
@@ -257,7 +300,7 @@ _CANDIDATES = text(
          WHERE s.user_id = :user_id AND p.company_id IS NOT NULL
     )
     SELECT p.id, p.title, p.company_name, p.roles, p.locations, p.is_remote,
-           p.terms, p.degrees, p.date_posted,
+           p.terms, p.degrees, p.date_posted, p.class_of, p.early_insight,
            EXISTS (SELECT 1 FROM mine m WHERE m.company_id = p.company_id
                       AND m.posting_id <> p.id AND m.applied) AS applied_here,
            EXISTS (SELECT 1 FROM mine m WHERE m.company_id = p.company_id
@@ -266,6 +309,7 @@ _CANDIDATES = text(
      WHERE p.active AND p.is_visible
        AND (p.canonical_id IS NULL OR p.canonical_id = p.id)
        AND p.kind = ANY(CAST(:kinds AS TEXT[]))
+       AND p.verticals && CAST(:verticals AS TEXT[])
        AND (p.date_posted IS NULL OR p.date_posted >= :cutoff)
        AND (CAST(:company_id AS INTEGER) IS NULL OR p.company_id = :company_id)
     """
@@ -289,6 +333,7 @@ def score_all(
             "cutoff": now - timedelta(days=config.POSTING_MAX_AGE_DAYS),
             "company_id": company_id,
             "kinds": list(profile.looking_for or ["internship"]),
+            "verticals": student.verticals,
         },
     ).all()
     return [score_posting(r, student, now) for r in rows if passes_filters(r, student)]

@@ -17,8 +17,8 @@ from app import config
 
 BACKEND = Path(__file__).resolve().parent.parent
 TABLES = 21  # twenty of the application's, and alembic_version
-HEAD = "0008"
-REVISIONS = 8
+HEAD = "0009"
+REVISIONS = 9
 
 
 @pytest.fixture()

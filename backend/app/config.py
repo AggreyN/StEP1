@@ -253,7 +253,26 @@ JOBRIGHT_BUSINESS_ANALYST_REPO = os.getenv(
 JOBRIGHT_PRODUCT_REPO = os.getenv(
     "JOBRIGHT_PRODUCT_REPO", "jobright-ai/2026-Product-Management-Internship"
 )
+# The business lists, one per field, same table format.
+JOBRIGHT_ACCOUNTING_REPO = os.getenv(
+    "JOBRIGHT_ACCOUNTING_REPO", "jobright-ai/2026-Account-Internship"
+)
+JOBRIGHT_CONSULTING_REPO = os.getenv(
+    "JOBRIGHT_CONSULTING_REPO", "jobright-ai/2026-Consultant-Internship"
+)
+JOBRIGHT_MARKETING_REPO = os.getenv(
+    "JOBRIGHT_MARKETING_REPO", "jobright-ai/2026-Marketing-Internship"
+)
+JOBRIGHT_SALES_REPO = os.getenv("JOBRIGHT_SALES_REPO", "jobright-ai/2026-Sales-Internship")
+JOBRIGHT_HR_REPO = os.getenv("JOBRIGHT_HR_REPO", "jobright-ai/2026-HR-Internship")
+JOBRIGHT_MANAGEMENT_REPO = os.getenv(
+    "JOBRIGHT_MANAGEMENT_REPO", "jobright-ai/2026-Management-Internship"
+)
+JOBRIGHT_LEGAL_REPO = os.getenv("JOBRIGHT_LEGAL_REPO", "jobright-ai/2026-Legal-Internship")
 JOBRIGHT_BRANCH = os.getenv("JOBRIGHT_BRANCH", "master")
+# coawp: every field, one JSON file, CC BY 4.0 (sources/coawp.py).
+COAWP_REPO = os.getenv("COAWP_REPO", "coawp-com/US-Internships-2027")
+COAWP_BRANCH = os.getenv("COAWP_BRANCH", "main")
 SPEEDYAPPLY_AI_REPO = os.getenv("SPEEDYAPPLY_AI_REPO", "speedyapply/2027-AI-College-Jobs")
 SPEEDYAPPLY_BRANCH = os.getenv("SPEEDYAPPLY_BRANCH", "main")
 ZAPPLY_REPO = os.getenv("ZAPPLY_REPO", "zapplyjobs/Internships-2027")
@@ -262,6 +281,12 @@ ZAPPLY_BRANCH = os.getenv("ZAPPLY_BRANCH", "main")
 # and adaptations must be shared under the same license. Turn on only once
 # the owner has decided StEP1 can honour both (see docs/ARCHITECTURE.md §2).
 ZAPPLY_ENABLED = os.getenv("ZAPPLY_ENABLED", "false").lower() == "true"
+# Sifter: finance internships with class years and deadlines. Off by default.
+# Its repo has no licence and its terms say nothing about reuse; the public
+# file read here is the one its own MCP server reads. Turn on only once the
+# owner has decided that is enough (sources/sifter.py).
+SIFTER_URL = os.getenv("SIFTER_URL", "https://sifter.finance/jobs.json")
+SIFTER_ENABLED = os.getenv("SIFTER_ENABLED", "false").lower() == "true"
 SOURCE_FETCH_TIMEOUT_S = float(os.getenv("SOURCE_FETCH_TIMEOUT_S", "60"))
 # Backfill refuses to deactivate rows when a fetch returns fewer than this
 # fraction of the currently-active set. A truncated or empty upstream file
