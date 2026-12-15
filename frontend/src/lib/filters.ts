@@ -13,9 +13,10 @@ export const EMPTY_FILTERS: FeedFilters = {
   min_score: null,
   remote: false,
   kind: "",
+  vertical: "",
 };
 
-export type FilterKey = "roles" | "location" | "term" | "min_score" | "remote" | "kind";
+export type FilterKey = "roles" | "location" | "term" | "min_score" | "remote" | "kind" | "vertical";
 
 export function filtersFromParams(p: URLSearchParams): FeedFilters {
   const ms = Number(p.get("min_score"));
@@ -26,6 +27,7 @@ export function filtersFromParams(p: URLSearchParams): FeedFilters {
     min_score: p.get("min_score") && Number.isFinite(ms) && ms > 0 ? ms : null,
     remote: p.get("remote") === "true",
     kind: p.get("kind") === "new_grad" ? "new_grad" : p.get("kind") === "internship" ? "internship" : "",
+    vertical: p.get("vertical") === "tech" ? "tech" : p.get("vertical") === "business" ? "business" : "",
   };
 }
 
@@ -37,6 +39,7 @@ export function filtersToParams(f: FeedFilters): URLSearchParams {
   if (f.min_score) p.set("min_score", String(f.min_score));
   if (f.remote) p.set("remote", "true");
   if (f.kind) p.set("kind", f.kind);
+  if (f.vertical) p.set("vertical", f.vertical);
   return p;
 }
 
@@ -68,6 +71,7 @@ export function activeFilterKeys(f: FeedFilters): FilterKey[] {
   if (f.min_score) keys.push("min_score");
   if (f.remote) keys.push("remote");
   if (f.kind) keys.push("kind");
+  if (f.vertical) keys.push("vertical");
   return keys;
 }
 
@@ -82,6 +86,7 @@ export const FILTER_NAMES: Record<FilterKey, string> = {
   min_score: "minimum score",
   remote: "remote-only filter",
   kind: "internship or new grad filter",
+  vertical: "tech or business filter",
 };
 
 function listJoin(items: string[]): string {
@@ -94,7 +99,8 @@ export function describe(f: FeedFilters, omit?: FilterKey): string {
   const remote = f.remote && omit !== "remote" ? "remote " : "";
   const roles = f.roles.length && omit !== "roles" ? listJoin(f.roles.map(roleLabel)) + " " : "";
   const kind = omit === "kind" ? "" : f.kind === "new_grad" ? "new grad " : f.kind === "internship" ? "internship " : "";
-  let s = `${remote}${roles}${kind}postings`;
+  const vertical = omit === "vertical" ? "" : f.vertical === "tech" ? "tech " : f.vertical === "business" ? "business " : "";
+  let s = `${remote}${vertical}${roles}${kind}postings`;
   if (f.location && omit !== "location") s += ` in ${f.location}`;
   if (f.term && omit !== "term") s += ` for ${f.term}`;
   if (f.min_score && omit !== "min_score") s += ` scoring ${f.min_score}+`;
@@ -108,6 +114,7 @@ const RELAXED_SUFFIX: Record<FilterKey, string> = {
   min_score: "at lower scores",
   remote: "including on-site",
   kind: "of the other kind",
+  vertical: "in the other feed",
 };
 
 export interface Relaxation {

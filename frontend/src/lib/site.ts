@@ -18,6 +18,14 @@ export const SOURCES = [
   { name: "Jobright Data Analysis Internships", short: "Jobright", url: "https://github.com/jobright-ai/2026-Data-Analysis-Internship" },
   { name: "Jobright Business Analyst Internships", short: "Jobright", url: "https://github.com/jobright-ai/2026-Business-Analyst-Internship" },
   { name: "Jobright Product Management Internships", short: "Jobright", url: "https://github.com/jobright-ai/2026-Product-Management-Internship" },
+  // Seven lists, one per field. One credit, linked to the account that keeps them.
+  {
+    name: "Jobright Accounting, Consulting, Marketing, Sales, HR, Management and Legal Internships",
+    short: "Jobright",
+    url: "https://github.com/jobright-ai",
+  },
+  // CC BY 4.0: the licence asks for credit and a note of the licence.
+  { name: "coawp.com US Internships 2027 (CC BY 4.0)", short: "coawp", url: "https://github.com/coawp-com/US-Internships-2027" },
   { name: "SpeedyApply 2027 AI College Jobs", short: "SpeedyApply", url: "https://github.com/speedyapply/2027-AI-College-Jobs" },
   { name: "Zapply Internships 2027", short: "Zapply", url: "https://github.com/zapplyjobs/Internships-2027" },
 ];
@@ -31,6 +39,8 @@ export function sourceLabel(source: string): string {
   if (s.startsWith("jobright")) return "Jobright";
   if (s.startsWith("speedyapply")) return "SpeedyApply";
   if (s.startsWith("zapply")) return "Zapply";
+  if (s.startsWith("coawp")) return "coawp";
+  if (s.startsWith("sifter")) return "Sifter";
   const tidy = source.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   return tidy ? tidy.charAt(0).toUpperCase() + tidy.slice(1) : "another list";
 }

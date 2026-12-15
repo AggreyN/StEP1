@@ -15,7 +15,16 @@ export function interestError(n: number): string | null {
   return null;
 }
 
-export function InterestRanker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+export function InterestRanker({
+  value,
+  onChange,
+  options = ROLE_KEYS,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+  /** The fields that can be added. Already ranked ones stay either way. */
+  options?: readonly string[];
+}) {
   // Said aloud by screen readers after each change (the list is visual).
   const [announcement, setAnnouncement] = useState("");
 
@@ -35,7 +44,7 @@ export function InterestRanker({ value, onChange }: { value: string[]; onChange:
     onChange([...value, key]);
     setAnnouncement(`${roleLabel(key)} added as number ${value.length + 1}.`);
   };
-  const available = ROLE_KEYS.filter((k) => !value.includes(k));
+  const available = options.filter((k) => !value.includes(k));
   const err = interestError(value.length);
 
   return (

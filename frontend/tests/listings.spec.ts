@@ -101,5 +101,5 @@ test("every list is credited by name, with a link, in the footer, on About and o
       await expect(page.getByRole("main").getByRole("link", { name: src.name })).toHaveAttribute("href", src.url);
     }
   }
-  expect(SOURCES.length).toBe(8);
+  expect(SOURCES.length).toBe(10);
 });

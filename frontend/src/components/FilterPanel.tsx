@@ -4,8 +4,8 @@
 import { useEffect, useState } from "react";
 import { EMPTY_FILTERS, activeFilterKeys } from "@/lib/filters";
 import { TERMS } from "@/lib/labels";
-import { ROLE_KEYS, roleLabel } from "@/lib/roles";
-import type { FeedFilters } from "@/lib/types";
+import { ROLE_KEYS, VERTICAL_LABELS, roleLabel, rolesFor } from "@/lib/roles";
+import type { FeedFilters, Vertical } from "@/lib/types";
 import { CheckIcon } from "./icons";
 
 const SCORE_STEPS = [50, 60, 70, 80, 90];
@@ -17,9 +17,12 @@ export function FilterPanel({
   value,
   onChange,
   heading = true,
+  verticals,
 }: {
   value: FeedFilters;
   onChange: (f: FeedFilters) => void;
+  /** The profile's feeds. Unknown while it loads: every role is offered. */
+  verticals?: Vertical[];
   /** false inside the mobile sheet, which has its own title bar */
   heading?: boolean;
 }) {
@@ -39,6 +42,11 @@ export function FilterPanel({
   }, [loc, value, onChange]);
 
   const active = activeFilterKeys(value).length;
+  const both = verticals?.includes("tech") && verticals.includes("business");
+  // Only the roles that can appear in the feeds being shown, plus any already
+  // ticked, so a link from another view never hides an active filter.
+  const inView = rolesFor(value.vertical ? [value.vertical] : (verticals ?? ["tech", "business"]));
+  const roleKeys = ROLE_KEYS.filter((k) => inView.includes(k) || value.roles.includes(k));
 
   return (
     <div className="space-y-5 text-sm">
@@ -57,10 +65,30 @@ export function FilterPanel({
         </div>
       )}
 
+      {(both || value.vertical) && (
+        <label className="block">
+          <span className="mb-1.5 block font-medium">Feed</span>
+          <select
+            className={field}
+            value={value.vertical}
+            onChange={(e) => onChange({ ...value, vertical: e.target.value as FeedFilters["vertical"] })}
+            aria-label="Feed"
+            data-testid="vertical-filter"
+          >
+            <option value="">Tech and business</option>
+            {(["tech", "business"] as const).map((v) => (
+              <option key={v} value={v}>
+                {VERTICAL_LABELS[v]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       <fieldset>
         <legend className="mb-2 font-medium">Role</legend>
         <ul className="space-y-0.5">
-          {ROLE_KEYS.map((k) => {
+          {roleKeys.map((k) => {
             const on = value.roles.includes(k);
             return (
               <li key={k}>

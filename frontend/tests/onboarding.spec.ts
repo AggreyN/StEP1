@@ -45,6 +45,7 @@ test("GPA is not asked for and not sent", async ({ page }) => {
         "school",
         "skills",
         "target_terms",
+        "verticals",
       ].sort()
     );
   }

@@ -16,7 +16,25 @@ export type RoleKey =
   | "design_ux"
   | "it_support"
   | "tech_consulting"
-  | "research";
+  | "research"
+  | "ib_mna"
+  | "private_capital"
+  | "equity_research"
+  | "asset_wealth_mgmt"
+  | "actuarial_insurance"
+  | "real_estate"
+  | "accounting_audit_tax"
+  | "corporate_finance_fpa"
+  | "risk_analytics"
+  | "business_systems"
+  | "supply_chain_ops"
+  | "human_resources"
+  | "marketing_brand"
+  | "sales_bizdev"
+  | "consulting_strategy";
+
+/** The two feeds. A posting can sit in both. */
+export type Vertical = "tech" | "business";
 
 export interface User {
   id: number | string;
@@ -104,6 +122,16 @@ export interface Posting {
   reasons: Reason[];
   saved: boolean;
   application: PostingApplicationRef | null;
+  /** Set when the link goes through an aggregator rather than the employer, e.g. "Jobright". */
+  via: string | null;
+  /** Which feeds it appears in. Both, for a data or product role at a bank. */
+  verticals: Vertical[];
+  /** Class years the posting names, e.g. [2029]. Empty when it names none. */
+  class_of: number[];
+  /** A program for first- and second-years (insight weeks, sophomore programs). */
+  early_insight: boolean;
+  /** ISO date. null when the source gives no deadline. */
+  apply_deadline: string | null;
 }
 
 export type PostingKind = "internship" | "new_grad";
@@ -148,6 +176,8 @@ export interface Profile {
   resume: Resume | null;
   /** What they want to see. At least one; ["internship"] by default. */
   looking_for: PostingKind[];
+  /** Which feeds they see. At least one. */
+  verticals: Vertical[];
   profile_version: number;
 }
 
@@ -163,6 +193,7 @@ export interface ProfileInput {
   remote_ok: boolean;
   interests: { role: string; rank: number }[];
   looking_for: PostingKind[];
+  verticals?: Vertical[];
   skills?: string[];
 }
 
@@ -245,6 +276,8 @@ export interface FeedFilters {
   remote: boolean;
   /** "" for any kind */
   kind: PostingKind | "";
+  /** "" for every feed the profile has */
+  vertical: Vertical | "";
 }
 
 // ---------- resumes ----------

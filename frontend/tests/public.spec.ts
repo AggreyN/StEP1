@@ -18,7 +18,7 @@ test.describe("About", () => {
 
     await expect(page.getByTestId("stat-active_postings")).toHaveText("4,769");
     await expect(page.getByTestId("stat-companies")).toHaveText("1,241");
-    await expect(page.getByTestId("stat-role_families")).toHaveText("15");
+    await expect(page.getByTestId("stat-role_families")).toHaveText("30");
     const loadedBox = await stats.boundingBox();
     expect(Math.abs(loadedBox!.height - loadingBox!.height)).toBeLessThan(1); // nothing jumped
 

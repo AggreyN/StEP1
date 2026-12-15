@@ -8,7 +8,8 @@ import { getProfile, putProfile, uploadResume, validateResume } from "@/lib/api"
 import { useRequireAuth } from "@/lib/auth";
 import { DEFAULT_SCHOOL, DEGREE_LEVELS, TERMS } from "@/lib/labels";
 import { LIMITS, tooLong } from "@/lib/limits";
-import type { PostingKind, Profile, Resume } from "@/lib/types";
+import type { PostingKind, Profile, Resume, Vertical } from "@/lib/types";
+import { VERTICAL_LABELS, rolesFor } from "@/lib/roles";
 import { AppShell } from "@/components/AppShell";
 import { ChipInput } from "@/components/ChipInput";
 import { DeleteAccount } from "@/components/DeleteAccount";
@@ -59,6 +60,11 @@ function Field({
 
 const thisYear = new Date().getFullYear();
 
+const FEEDS: { value: Vertical; hint: string }[] = [
+  { value: "tech", hint: "Software, data, product, hardware, security" },
+  { value: "business", hint: "Banking, accounting, consulting, marketing, operations" },
+];
+
 const LOOKING_FOR: { value: PostingKind; label: string }[] = [
   { value: "internship", label: "Internships" },
   { value: "new_grad", label: "New grad roles" },
@@ -80,6 +86,7 @@ export default function OnboardingPage() {
   const [gradYear, setGradYear] = useState(String(thisYear + 2));
   const [terms, setTerms] = useState<string[]>(["Summer 2027"]);
   const [lookingFor, setLookingFor] = useState<PostingKind[]>(["internship"]);
+  const [verticals, setVerticals] = useState<Vertical[]>(["tech"]);
   const [locations, setLocations] = useState<string[]>([]);
   const [remoteOk, setRemoteOk] = useState(true);
   const [interests, setInterests] = useState<string[]>([]);
@@ -108,6 +115,7 @@ export default function OnboardingPage() {
           if (p.grad_year) setGradYear(String(p.grad_year));
           setTerms(p.target_terms);
           setLookingFor(p.looking_for?.length ? p.looking_for : ["internship"]);
+          setVerticals(p.verticals?.length ? p.verticals : ["tech"]);
           setLocations(p.preferred_locations);
           setRemoteOk(p.remote_ok);
           setInterests([...p.interests].sort((a, b) => a.rank - b.rank).map((i) => i.role));
@@ -150,6 +158,7 @@ export default function OnboardingPage() {
   const minorError = tooLong("Minor", minor, LIMITS.minor);
   const formOk =
     interestsOk &&
+    verticals.length > 0 &&
     school.trim() &&
     major.trim() &&
     terms.length > 0 &&
@@ -175,6 +184,7 @@ export default function OnboardingPage() {
         grad_year: gradYearNum,
         target_terms: terms,
         looking_for: lookingFor,
+        verticals,
         preferred_locations: locations,
         remote_ok: remoteOk,
         interests: interests.map((role, i) => ({ role, rank: i + 1 })),
@@ -207,8 +217,38 @@ export default function OnboardingPage() {
       ) : (
         <>
         <form onSubmit={submit} className="space-y-4" noValidate>
+          <Section title="Which listings" hint="Some roles, like a data analyst at a bank, are in both.">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Which listings" data-testid="verticals">
+              {FEEDS.map((f) => {
+                const on = verticals.includes(f.value);
+                return (
+                  <button
+                    type="button"
+                    key={f.value}
+                    aria-pressed={on}
+                    onClick={() => setVerticals(on ? verticals.filter((x) => x !== f.value) : [...verticals, f.value])}
+                    className={`inline-flex min-h-10 flex-col items-start justify-center rounded-control border px-3.5 py-1.5 text-left text-sm ${
+                      on ? "border-accent bg-accent-soft text-accent-text" : "border-line-strong bg-surface text-fg"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      {on && <CheckIcon />}
+                      {VERTICAL_LABELS[f.value]}
+                    </span>
+                    <span className="text-xs text-muted">{f.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {verticals.length === 0 && (
+              <p className="mt-2 text-sm text-danger" role="alert">
+                Choose tech, business, or both.
+              </p>
+            )}
+          </Section>
+
           <Section title="Fields of interest" hint={`Pick ${MIN_INTERESTS}–${MAX_INTERESTS} and put your top choice first. #1 scores highest.`}>
-            <InterestRanker value={interests} onChange={setInterests} />
+            <InterestRanker value={interests} onChange={setInterests} options={rolesFor(verticals)} />
           </Section>
 
           <Section title="School">
@@ -381,7 +421,7 @@ export default function OnboardingPage() {
                 {!interestsOk
                   ? `Pick ${MIN_INTERESTS}–${MAX_INTERESTS} fields to continue.`
                   : !formOk
-                    ? (schoolError ?? majorError ?? minorError ?? (lookingFor.length === 0 ? "Choose what you're looking for." : "Fill in your major, a term, and a valid graduation year."))
+                    ? (schoolError ?? majorError ?? minorError ?? (verticals.length === 0 ? "Choose tech, business, or both." : lookingFor.length === 0 ? "Choose what you're looking for." : "Fill in your major, a term, and a valid graduation year."))
                     : existing
                       ? "We'll re-rank your matches."
                       : "We'll rank every open internship for you."}
