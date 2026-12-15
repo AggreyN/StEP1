@@ -4,7 +4,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ApiError, PAGE_SIZE, getFeed } from "@/lib/api";
+import { ApiError, PAGE_SIZE, getFeed, getProfile } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
 import {
   EMPTY_FILTERS,
@@ -19,7 +19,7 @@ import {
   withoutFilter,
   type Relaxation,
 } from "@/lib/filters";
-import type { FeedFilters, FeedSort, Page, Posting } from "@/lib/types";
+import type { FeedFilters, FeedSort, Page, Posting, Vertical } from "@/lib/types";
 import { AppShell } from "@/components/AppShell";
 import { Dialog } from "@/components/Dialog";
 import { FilterPanel } from "@/components/FilterPanel";
@@ -48,6 +48,19 @@ function Dashboard() {
   const [relaxed, setRelaxed] = useState<{ key: string; list: Relaxation[] } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The profile's feeds decide whether the Feed filter and the business
+  // note appear. A failure here only hides them; the feed itself still loads.
+  const [verticals, setVerticals] = useState<Vertical[] | undefined>(undefined);
+  useEffect(() => {
+    if (!authed) return;
+    let cancelled = false;
+    getProfile()
+      .then((p) => !cancelled && p && setVerticals(p.verticals))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [authed]);
 
   // A change shows in the controls immediately and is written to the URL
   // (replaceState: no server round trip, and Next keeps useSearchParams in
@@ -146,6 +159,7 @@ function Dashboard() {
   if (!authed) return null;
 
   const activeCount = activeFilterKeys(shown).length;
+  const showsBusiness = shown.vertical ? shown.vertical === "business" : !!verticals?.includes("business");
   const countLabel = `${total} posting${total === 1 ? "" : "s"}`;
   const order = SORT_OPTIONS.find((o) => o.value === sort)?.phrase ?? "";
   const summary = activeCount
@@ -157,7 +171,7 @@ function Dashboard() {
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         <aside className="hidden lg:block">
           <div className="sticky top-20">
-            <FilterPanel value={shown} onChange={setFilters} />
+            <FilterPanel value={shown} onChange={setFilters} verticals={verticals} />
           </div>
         </aside>
 
@@ -187,10 +201,12 @@ function Dashboard() {
             </div>
           )}
 
+          {showsBusiness && <BusinessLimits />}
+
           {loading ? (
             <CardSkeletons />
           ) : !current ? null : items.length === 0 ? (
-            <EmptyState filters={filters} relaxations={relaxations} onRelax={setFilters} />
+            <EmptyState filters={filters} relaxations={relaxations} onRelax={setFilters} business={showsBusiness} />
           ) : (
             <>
               <PostingList items={items} onPatch={patch} />
@@ -207,7 +223,7 @@ function Dashboard() {
       </div>
 
       <Dialog open={sheetOpen} onClose={() => setSheetOpen(false)} title="Filters" sheet>
-        <FilterPanel value={shown} onChange={setFilters} heading={false} />
+        <FilterPanel value={shown} onChange={setFilters} heading={false} verticals={verticals} />
         <Button variant="primary" className="mt-5 w-full" onClick={() => setSheetOpen(false)} data-testid="close-filters">
           {loading ? "Show results" : `Show ${countLabel}`}
         </Button>
@@ -216,14 +232,40 @@ function Dashboard() {
   );
 }
 
+/** What the business feed cannot show. Said where the listings are, not only
+ *  in the docs, so nobody reads an empty search as "there is nothing". */
+function BusinessLimits() {
+  return (
+    <details className="mb-3 rounded-card border border-line bg-surface px-3.5 py-2.5 text-sm" data-testid="business-limits">
+      <summary className="cursor-pointer font-medium">What the business listings can&apos;t show</summary>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted">
+        <li>
+          McKinsey, Bain, BCG and the Big Four are mostly missing. They hire through campus recruiting and their own
+          sites, not the public lists these listings come from.
+        </li>
+        <li>
+          In banking, conversations with people at the firm often decide who gets an interview. This app tracks
+          applications. It can&apos;t stand in for that.
+        </li>
+        <li>
+          &quot;Open&quot; is often out of date. Classes can fill months before the listed deadline, and most postings
+          say rolling. Apply early.
+        </li>
+      </ul>
+    </details>
+  );
+}
+
 function EmptyState({
   filters,
   relaxations,
   onRelax,
+  business,
 }: {
   filters: FeedFilters;
   relaxations: Relaxation[] | null;
   onRelax: (f: FeedFilters) => void;
+  business: boolean;
 }) {
   const active = activeFilterKeys(filters);
   if (!active.length) {
@@ -231,6 +273,7 @@ function EmptyState({
       <div data-testid="empty-state" className="rounded-card border border-dashed border-line-strong p-6 text-center">
         <p className="font-medium">No matches yet.</p>
         <p className="mt-1 text-sm text-muted">
+          {business && "The business listings are thinner than tech, for the reasons above. "}
           Postings are matched against your fields, terms and degree.{" "}
           <Link href="/onboarding" className="font-medium text-accent-text underline underline-offset-2">
             Check your profile

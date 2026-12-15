@@ -359,6 +359,7 @@ function feedQuery(f: Partial<FeedFilters>, page: number, page_size: number, sor
     min_score: f.min_score ?? undefined,
     remote: f.remote ? "true" : undefined,
     kind: f.kind || undefined,
+    vertical: f.vertical || undefined,
   };
 }
 

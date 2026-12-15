@@ -43,6 +43,7 @@ import type {
   ChatMessage,
   ChatTool,
   PostingKind,
+  Vertical,
   ResumeDoc,
   ResumeFull,
   FeedStatus,
@@ -304,8 +305,9 @@ function paginate(list: Posting[], q: URLSearchParams) {
 /** Same filter semantics the real /feed applies. */
 /** The feed only shows the kinds of role the profile asks for, like the
  *  other hard filters (terms, degree); `kind` narrows it further. */
-function filterFeed(q: URLSearchParams, lookingFor: PostingKind[]): Posting[] {
+function filterFeed(q: URLSearchParams, lookingFor: PostingKind[], verticals: Vertical[]): Posting[] {
   const kind = q.get("kind");
+  const vertical = q.get("vertical");
   const roles = (q.get("roles") || "").split(",").filter(Boolean);
   const location = (q.get("location") || "").trim().toLowerCase();
   const term = q.get("term") || "";
@@ -319,7 +321,9 @@ function filterFeed(q: URLSearchParams, lookingFor: PostingKind[]): Posting[] {
       (p.score ?? 0) >= minScore &&
       (!remote || p.is_remote) &&
       lookingFor.includes(p.kind) &&
-      (!kind || p.kind === kind)
+      (!kind || p.kind === kind) &&
+      p.verticals.some((v) => verticals.includes(v)) &&
+      (!vertical || p.verticals.includes(vertical as Vertical))
   );
 }
 
@@ -523,7 +527,13 @@ function route(method: string, url: URL, body: Body, token: string | null): Mock
   // ---- profile ----
   if (path === "/profile" && method === "GET") {
     const p = s.profiles[email];
-    return p ? ok({ ...p, looking_for: p.looking_for?.length ? p.looking_for : ["internship"] }) : err(404, "Profile not found");
+    return p
+      ? ok({
+          ...p,
+          looking_for: p.looking_for?.length ? p.looking_for : ["internship"],
+          verticals: p.verticals?.length ? p.verticals : ["tech"],
+        })
+      : err(404, "Profile not found");
   }
   if (path === "/profile" && method === "PUT") {
     const input = body as unknown as ProfileInput;
@@ -537,6 +547,10 @@ function route(method: string, url: URL, body: Body, token: string | null): Mock
       : [];
     if (!lookingFor.length) return err(422, "looking_for: Choose internships, new grad roles, or both.");
     const prev = s.profiles[email];
+    const verticals = Array.isArray(input.verticals)
+      ? input.verticals.filter((v): v is Vertical => v === "tech" || v === "business")
+      : (prev?.verticals ?? (["tech"] as Vertical[]));
+    if (!verticals.length) return err(422, "verticals: Choose tech, business, or both.");
     let resume = s.resumes[email] ?? prev?.resume ?? null;
     if (resume && Array.isArray(input.skills)) resume = { ...resume, skills: input.skills };
     const version = (prev?.profile_version ?? 0) + 1;
@@ -555,6 +569,7 @@ function route(method: string, url: URL, body: Body, token: string | null): Mock
         .map((i) => ({ role: i.role, label: roleLabel(i.role), rank: i.rank })),
       resume,
       looking_for: [...new Set(lookingFor)],
+      verticals: [...new Set(verticals)],
       profile_version: version,
     };
     mine.buildStartedAt = Date.now();
@@ -614,7 +629,8 @@ function route(method: string, url: URL, body: Body, token: string | null): Mock
     const sort = q.get("sort") ?? "recent"; // the API's default
     if (sort !== "recent" && sort !== "score") return err(422, "sort: must be 'recent' or 'score'");
     const lookingFor = s.profiles[email].looking_for?.length ? s.profiles[email].looking_for : (["internship"] as PostingKind[]);
-    return ok(paginate(sortPostings(filterFeed(q, lookingFor), sort).map((p) => decorate(p, mine)), q));
+    const verticals = s.profiles[email].verticals?.length ? s.profiles[email].verticals : (["tech"] as Vertical[]);
+    return ok(paginate(sortPostings(filterFeed(q, lookingFor, verticals), sort).map((p) => decorate(p, mine)), q));
   }
 
   let m = path.match(/^\/postings\/(.+)$/);

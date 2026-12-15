@@ -10,6 +10,22 @@ import { CheckIcon, ExternalIcon, StarIcon } from "./icons";
 import { ScoreBadge } from "./ScoreBadge";
 import { Chip } from "./ui";
 
+/** "Mar 1" for a date this year, "Mar 1, 2028" otherwise. Read as a calendar
+ *  date, not a moment, so no time zone can move it a day. */
+function applyBy(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const sameYear = y === new Date().getFullYear();
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  });
+}
+
 export function PostingCard({
   posting,
   onToggleSave,
@@ -36,6 +52,8 @@ export function PostingCard({
   const p = posting;
   const salary = formatSalary(p.salary);
   const age = postedAge(p.date_posted);
+  const both = p.verticals?.includes("tech") && p.verticals.includes("business");
+  const deadline = applyBy(p.apply_deadline);
   const locs = p.locations.slice(0, 2).join(" · ") + (p.locations.length > 2 ? ` +${p.locations.length - 2}` : "");
 
   return (
@@ -101,6 +119,20 @@ export function PostingCard({
               </Chip>
             </span>
           )}
+          {both && (
+            <span data-testid="both-tag" title="Shown in the tech feed and the business feed">
+              <Chip tone="outline" className="font-medium">
+                Tech and business
+              </Chip>
+            </span>
+          )}
+          {p.early_insight && (
+            <span data-testid="early-tag">
+              <Chip tone="strong" className="font-medium">
+                Early program
+              </Chip>
+            </span>
+          )}
           {p.role_labels.map((l) => (
             <Chip key={l} tone="outline">
               {l}
@@ -111,10 +143,20 @@ export function PostingCard({
               {t}
             </span>
           ))}
+          {p.class_of?.length > 0 && (
+            <span className="tnum whitespace-nowrap" data-testid="class-of">
+              Class of {p.class_of.join(", ")}
+            </span>
+          )}
+          {deadline && (
+            <span className="tnum whitespace-nowrap" data-testid="apply-by">
+              Apply by {deadline}
+            </span>
+          )}
           {salary && <span className="tnum whitespace-nowrap">{salary}</span>}
           {age && <span className="whitespace-nowrap text-faint">Posted {age}</span>}
           <span className="whitespace-nowrap text-faint" data-testid="posting-source">
-            via {sourceLabel(p.source)}
+            via {p.via && p.via !== sourceLabel(p.source) ? `${sourceLabel(p.source)} and ${p.via}` : sourceLabel(p.source)}
           </span>
         </div>
 
@@ -153,7 +195,8 @@ export function PostingCard({
             rel="noreferrer"
             className="ml-auto inline-flex h-10 items-center gap-1 rounded-control px-2 text-sm text-muted hover:text-fg sm:h-9"
           >
-            Open posting
+            {/* An aggregator's page sits between the reader and the employer. Say so. */}
+            {p.via ? `Open on ${p.via}` : "Open posting"}
             <ExternalIcon />
           </a>
         </div>
