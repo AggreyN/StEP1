@@ -1,0 +1,617 @@
+[
+ {
+  "id": "e3de94cf-dfa8-4c76-82da-5b59da39e9b9",
+  "company": "Cerity Partners",
+  "company_slug": "cerity-partners",
+  "title": "Wealth Management, Intern",
+  "type": "internship",
+  "category": "banking_advisory",
+  "field": "finance",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [],
+  "locations": [
+   "Raleigh, NC"
+  ],
+  "work_mode": "onsite",
+  "languages": [],
+  "majors": [
+   "finance",
+   "accounting",
+   "business"
+  ],
+  "posted": "2026-12-13",
+  "apply_url": "https://ceritypartners.wd12.myworkdayjobs.com/ceritypartnerscareers/job/Raleigh-NC/Summer-2027-Wealth-Management-Internship_R1097-1"
+ },
+ {
+  "id": "7787f07b-394a-4667-b6bd-d96a48d852ed",
+  "company": "TD",
+  "company_slug": "td",
+  "title": "Summer Analyst Program \u2013 Capital Markets",
+  "type": "internship",
+  "category": "capital_markets",
+  "field": "finance",
+  "terms": [
+   "Summer 2028"
+  ],
+  "lengths": [],
+  "locations": [
+   "New York City, NY"
+  ],
+  "work_mode": "onsite",
+  "languages": [],
+  "majors": [],
+  "posted": "2026-12-13",
+  "apply_url": "https://td.wd3.myworkdayjobs.com/TD_Bank_Careers/job/New-York-New-York/XMLNAME-2028-Summer-Analyst-Program---Capital-Markets--New-York-_R_1527391"
+ },
+ {
+  "id": "772c8ca0-f52b-4f3b-8a47-d788cfb648dc",
+  "company": "Novogradac",
+  "company_slug": "novogradac",
+  "title": "Staff Accountant, Intern",
+  "type": "internship",
+  "category": "accounting",
+  "field": "finance",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "Boston, MA"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "accounting",
+   "finance"
+  ],
+  "posted": "2026-12-13",
+  "apply_url": "https://novoco.wd108.myworkdayjobs.com/Novogradac/job/Boston-MA/XMLNAME-2027-Staff-Accountant-Intern_JR100890"
+ },
+ {
+  "id": "090db810-0383-4f7d-8dd7-32d061b0f5d4",
+  "company": "Tiffany &",
+  "company_slug": "tiffany-and",
+  "title": "CVM Group Budgets & Data, Intern",
+  "type": "internship",
+  "category": "corporate_finance",
+  "field": "finance",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "New York City, NY"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "finance",
+   "business"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://eljs.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/64142"
+ },
+ {
+  "id": "89fcda88-61e9-4452-9397-f3c483e79fa0",
+  "company": "Zurich Canada",
+  "company_slug": "zurich-canada",
+  "title": "Investment Management, Intern",
+  "type": "internship",
+  "category": "investments",
+  "field": "finance",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [
+   3
+  ],
+  "locations": [
+   "New York City, NY"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "finance",
+   "statistics",
+   "mathematics",
+   "computer_science",
+   "other_engineering"
+  ],
+  "posted": "2026-12-12",
+  "apply_url": "https://www.careers.zurich.com/job/New-York-Sr_-Investment-Management-Internship-Summer-2027-NY-10001/1372475857/"
+ },
+ {
+  "id": "35dc560c-6bcc-45d3-99c6-15ed68492888",
+  "company": "Navy Federal",
+  "company_slug": "navy-federal",
+  "title": "HR Data Risk Governance, Intern",
+  "type": "internship",
+  "category": "risk_compliance",
+  "field": "finance",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "Vienna, VA",
+   "Pensacola, FL"
+  ],
+  "work_mode": "hybrid",
+  "languages": [],
+  "majors": [
+   "business",
+   "computer_science",
+   "data_science",
+   "human_resources"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://fa-etbx-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/nfcu/job/35253"
+ },
+ {
+  "id": "e6c908c8-8398-4911-aba7-188f6f25b616",
+  "company": "W.R. Berkley",
+  "company_slug": "w-r-berkley",
+  "title": "Underwriting, Intern",
+  "type": "internship",
+  "category": "actuarial_insurance",
+  "field": "insurance",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "Chicago, IL"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "actuarial_science",
+   "business"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://careers-berkley.icims.com/jobs/15503/job"
+ },
+ {
+  "id": "6b3d068c-68e8-4ff1-83c7-5f1c78beb114",
+  "company": "The Brattle Group",
+  "company_slug": "brattle",
+  "title": "Summer Energy Associate",
+  "type": "internship",
+  "category": "consulting_strategy",
+  "field": "business",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [],
+  "locations": [
+   "Boston, MA"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "economics",
+   "finance",
+   "business",
+   "other_engineering"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://job-boards.greenhouse.io/thebrattlegroup/jobs/4764505005"
+ },
+ {
+  "id": "cf82ef93-e115-4433-be11-90b975e897fb",
+  "company": "onsemi",
+  "company_slug": "onsemi",
+  "title": "Campaigns Support, Intern",
+  "type": "internship",
+  "category": "marketing_communications",
+  "field": "business",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [],
+  "locations": [
+   "Scottsdale, AZ"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "marketing",
+   "communications",
+   "business"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://hctz.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/2507493"
+ },
+ {
+  "id": "99136394-a86e-4363-a233-fad2a39e66bc",
+  "company": "Smartsheet",
+  "company_slug": "smartsheet",
+  "title": "Sales \u2013 Go-To-Market Team, Intern",
+  "type": "internship",
+  "category": "sales_business_development",
+  "field": "business",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [
+   3
+  ],
+  "locations": [
+   "Bellevue, WA"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [],
+  "posted": "2026-12-14",
+  "apply_url": "https://job-boards.greenhouse.io/smartsheetjobads/jobs/8486460"
+ },
+ {
+  "id": "50a7a6f6-5b8a-4967-937e-30b636330709",
+  "company": "SPLC",
+  "company_slug": "splc",
+  "title": "Justice, Equity, Diversity & Inclusion (JEDI), Intern",
+  "type": "internship",
+  "category": "human_resources",
+  "field": "business",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [],
+  "locations": [
+   "Jackson, AL"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "any"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://job-boards.greenhouse.io/southernpovertylawcenter/jobs/8985982002"
+ },
+ {
+  "id": "eac25b0e-c1b4-4ec9-b0a9-260e6c7fc7e0",
+  "company": "Anduril",
+  "company_slug": "anduril",
+  "title": "Operational Support Specialist, Intern",
+  "type": "internship",
+  "category": "business_operations",
+  "field": "business",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [
+   3
+  ],
+  "locations": [
+   "Quincy, MA"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "business"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://boards.greenhouse.io/andurilindustries/jobs/5291693007?gh_jid=5291693007"
+ },
+ {
+  "id": "c701d0d1-c470-4dad-b8c9-81b7ae4b7473",
+  "company": "Base Power",
+  "company_slug": "base-power",
+  "title": "Quantitative Developer, Intern",
+  "type": "internship",
+  "category": "quantitative_finance",
+  "field": "finance",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "Austin, TX"
+  ],
+  "work_mode": "onsite",
+  "languages": [],
+  "majors": [],
+  "posted": "2026-12-08",
+  "apply_url": "https://jobs.ashbyhq.com/base-power/b6b2332e-1226-4575-b2c9-9e5258f2540e"
+ },
+ {
+  "id": "c24934d2-84c5-4983-bb7e-c1a56bfa7510",
+  "company": "Ascension",
+  "company_slug": "ascension",
+  "title": "Pharmacy Analytics, Intern",
+  "type": "internship",
+  "category": "data_analytics",
+  "field": "data",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "United States"
+  ],
+  "work_mode": "remote",
+  "languages": [],
+  "majors": [],
+  "posted": "2026-12-14",
+  "apply_url": "https://ibpcjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1004/job/40633"
+ },
+ {
+  "id": "eaa24338-5b9a-42a2-acdf-8d5fe9567d5b",
+  "company": "Heron Power",
+  "company_slug": "heron-power",
+  "title": "Software Engineering \u2013 Connected Systems, Intern",
+  "type": "internship",
+  "category": "software_engineering",
+  "field": "software",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "Scotts Valley, CA"
+  ],
+  "work_mode": "onsite",
+  "languages": [],
+  "majors": [],
+  "posted": "2026-12-14",
+  "apply_url": "https://jobs.ashbyhq.com/heron-power/db650c10-6375-4fdf-a246-6e32f47c819f"
+ },
+ {
+  "id": "72457c1d-8b76-419d-ab78-e3b7fbe432d0",
+  "company": "Warp Sciences",
+  "company_slug": "warp-sciences",
+  "title": "Member of Technical Staff \u2013 Post-Training, Intern",
+  "type": "internship",
+  "category": "ai_ml",
+  "field": "data",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "South San Francisco, CA"
+  ],
+  "work_mode": "onsite",
+  "languages": [],
+  "majors": [
+   "computer_science"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://jobs.ashbyhq.com/warp-sciences/a84447d0-7c08-4000-a019-d6703ffbb2e9"
+ },
+ {
+  "id": "203aa34d-7715-45bb-a929-cd5e3638c136",
+  "company": "Two Six Technologies",
+  "company_slug": "two-six-technologies",
+  "title": "Research, Intern",
+  "type": "internship",
+  "category": "cybersecurity",
+  "field": "it_security",
+  "terms": [],
+  "lengths": [
+   3
+  ],
+  "locations": [
+   "Arlington, VA"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "computer_science",
+   "computer_engineering",
+   "electrical_engineering"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://job-boards.greenhouse.io/twosixtechnologies/jobs/6288562004"
+ },
+ {
+  "id": "43dd48e5-631f-47d2-bc8a-a7284fd44529",
+  "company": "Passero Associates",
+  "company_slug": "passero-associates",
+  "title": "Civil Engineering, Co-op",
+  "type": "co_op",
+  "category": "engineering",
+  "field": "engineering",
+  "terms": [
+   "Spring 2027",
+   "Summer 2027"
+  ],
+  "lengths": [],
+  "locations": [
+   "Rochester, NY"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "civil_engineering"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=2a8da8d0-d235-48e5-8fe0-0e8e830a6a1a&ccId=19000101_000001&jobId=9205271030495_1&lang=en_US"
+ },
+ {
+  "id": "c48e997c-85e0-4e6e-837d-6109b65fd90e",
+  "company": "WSP",
+  "company_slug": "wsp",
+  "title": "Electrical Engineering, Intern",
+  "type": "internship",
+  "category": "engineering",
+  "field": "engineering",
+  "terms": [
+   "Spring 2027"
+  ],
+  "lengths": [],
+  "locations": [
+   "Boston, MA"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "electrical_engineering"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://emit.fa.ca3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001/job/100894"
+ },
+ {
+  "id": "804993de-ba02-4280-86df-962383184003",
+  "company": "Ascension",
+  "company_slug": "ascension",
+  "title": "Nurse Extern",
+  "type": "internship",
+  "category": "healthcare",
+  "field": "science_health",
+  "terms": [
+   "Spring 2027"
+  ],
+  "lengths": [],
+  "locations": [
+   "Tulsa, OK",
+   "Bartlesville, OK",
+   "Sapulpa, OK",
+   "Broken Arrow, OK",
+   "Owasso, OK",
+   "Jenks, OK"
+  ],
+  "work_mode": "onsite",
+  "languages": [],
+  "majors": [
+   "health_sciences"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://ibpcjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1004/job/18707"
+ },
+ {
+  "id": "e02637a7-4dec-4f7c-8db8-95c041d4dcdf",
+  "company": "Northwestern Medicine",
+  "company_slug": "northwestern-medicine",
+  "title": "Assistant Summer Program Coordinator, Intern",
+  "type": "internship",
+  "category": "education",
+  "field": "education",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [],
+  "locations": [
+   "Chicago, IL"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [],
+  "posted": "2026-12-11",
+  "apply_url": "https://jobs.smartrecruiters.com/NorthwesternMedicine/744000166673979-assistant-summer-program-coordinator-summer-2027"
+ },
+ {
+  "id": "c14ab6f6-e430-4d6c-8935-f4979a83d757",
+  "company": "Bloom Nutrition",
+  "company_slug": "bloom-nutrition",
+  "title": "Influencer Marketing \u2013 Vertical Program, Intern",
+  "type": "internship",
+  "category": "marketing_communications",
+  "field": "business",
+  "terms": [],
+  "lengths": [],
+  "locations": [
+   "California"
+  ],
+  "work_mode": "remote",
+  "languages": [],
+  "majors": [
+   "any"
+  ],
+  "posted": "2026-12-13",
+  "apply_url": "https://nutrabolt.wd108.myworkdayjobs.com/BloomNu_Careers/job/US-Remote---CA/Influencer-Marketing-Intern--Vertical-Program_R-100433"
+ },
+ {
+  "id": "c9182e64-c315-49c5-98dc-eb90fd8fdee5",
+  "company": "TD",
+  "company_slug": "td",
+  "title": "Summer Analyst Program \u2013 Investment Banking, Consumer",
+  "type": "internship",
+  "category": "capital_markets",
+  "field": "finance",
+  "terms": [
+   "Summer 2028"
+  ],
+  "lengths": [],
+  "locations": [
+   "San Francisco, CA"
+  ],
+  "work_mode": "onsite",
+  "languages": [],
+  "majors": [],
+  "posted": "2026-12-13",
+  "apply_url": "https://td.wd3.myworkdayjobs.com/TD_Bank_Careers/job/San-Francisco-California/XMLNAME-2028-Summer-Analyst-Program---Investment-Banking--Consumer--San-Francisco-_R_1527537"
+ },
+ {
+  "id": "8343cda1-498f-40cd-9c9c-bf9e624c8445",
+  "company": "Trust Point",
+  "company_slug": "trust-point",
+  "title": "Financial Planning, Intern",
+  "type": "internship",
+  "category": "banking_advisory",
+  "field": "finance",
+  "terms": [
+   "Winter 2027"
+  ],
+  "lengths": [
+   12,
+   24
+  ],
+  "locations": [
+   "La Crosse, WI"
+  ],
+  "work_mode": "onsite",
+  "languages": [],
+  "majors": [
+   "finance",
+   "business",
+   "accounting"
+  ],
+  "posted": "2026-11-18",
+  "apply_url": "https://trustpointinc.applicantpro.com/jobs/4281765"
+ },
+ {
+  "id": "6dcb410f-8cc0-440a-abac-3385f3a7ed5f",
+  "company": "Stifel",
+  "company_slug": "stifel",
+  "title": "Eaton Partners Project Management/Execution Summer Analyst",
+  "type": "internship",
+  "category": "investments",
+  "field": "finance",
+  "terms": [
+   "Summer 2028"
+  ],
+  "lengths": [],
+  "locations": [
+   "Stamford, CT"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [],
+  "posted": "2026-11-30",
+  "apply_url": "https://careers-stifel.icims.com/jobs/11939/job"
+ },
+ {
+  "id": "41727ae3-4878-4fa7-842e-aa49a20be7fa",
+  "company": "Intercontinental Exchange",
+  "company_slug": "intercontinental-exchange",
+  "title": "Product Management, Intern",
+  "type": "internship",
+  "category": "product_project",
+  "field": "product_design",
+  "terms": [
+   "Summer 2027"
+  ],
+  "lengths": [],
+  "locations": [
+   "Atlanta, GA"
+  ],
+  "work_mode": "unknown",
+  "languages": [],
+  "majors": [
+   "any"
+  ],
+  "posted": "2026-12-14",
+  "apply_url": "https://careers-ice.icims.com/jobs/14065/job"
+ },
+ {
+  "id": "",
+  "company": "No Id",
+  "title": "Intern",
+  "category": "accounting",
+  "apply_url": "https://x.example/1"
+ },
+ {
+  "id": "bad-url",
+  "company": "Bad Url",
+  "title": "Audit Intern",
+  "category": "accounting",
+  "apply_url": "javascript:alert(1)"
+ }
+]

@@ -29,7 +29,7 @@ def test_shape_and_counts(client):
     assert list(body) == ["active_postings", "companies", "role_families", "updated_at"]
     assert body["active_postings"] == 5  # a1 a2 a3 g1 old
     assert body["companies"] == 3  # Acme, Globex, Oldco: not Closedco, not Hiddenco
-    assert body["role_families"] == len(ROLE_LABELS) == 15
+    assert body["role_families"] == len(ROLE_LABELS) == 30
     assert "other" in ROLE_LABELS
     assert body["updated_at"].endswith("Z")
     datetime.fromisoformat(body["updated_at"].replace("Z", "+00:00"))
@@ -39,7 +39,7 @@ def test_an_empty_board(client):
     assert client.get("/stats").json() == {
         "active_postings": 0,
         "companies": 0,
-        "role_families": 15,
+        "role_families": 30,
         "updated_at": None,
     }
 

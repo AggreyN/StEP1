@@ -45,10 +45,13 @@ from sqlalchemy.orm import Session
 
 from app import config
 from app.models import Company, IngestRun, Posting
-from app.sources import base
+from app.sources import base, eligibility, verticals
 from app.sources.base import NormalizedPosting, Source, normalize_company
+from app.sources.coawp import CoawpSource
+from app.sources.sifter import SifterSource
 from app.sources.simplify import SimplifyNewGradSource, SimplifySource
 from app.sources.table_sources import (
+    JOBRIGHT_BUSINESS_SOURCES,
     JobrightBusinessAnalystSource,
     JobrightDataAnalysisSource,
     JobrightProductSource,
@@ -62,17 +65,31 @@ log = logging.getLogger(__name__)
 # In order of preference when the same job is in several lists: structured
 # JSON first, then tables that link straight to the employer, then tables
 # that link through the list's own site (services/dedupe.py).
-SOURCES: dict[str, type[Source]] = {
-    SimplifySource.name: SimplifySource,
-    SimplifyNewGradSource.name: SimplifyNewGradSource,
-    Vanshb03Source.name: Vanshb03Source,
-    SpeedyApplyAISource.name: SpeedyApplyAISource,
-    JobrightDataAnalysisSource.name: JobrightDataAnalysisSource,
-    JobrightBusinessAnalystSource.name: JobrightBusinessAnalystSource,
-    JobrightProductSource.name: JobrightProductSource,
+# Every list there is, enabled or not, in that order. Lists that are switched
+# off still name the verticals of rows they wrote while they were on.
+ALL_SOURCES: dict[str, type[Source]] = {
+    cls.name: cls
+    for cls in (
+        SimplifySource,
+        SimplifyNewGradSource,
+        Vanshb03Source,
+        CoawpSource,
+        SifterSource,
+        SpeedyApplyAISource,
+        JobrightDataAnalysisSource,
+        JobrightBusinessAnalystSource,
+        JobrightProductSource,
+        *JOBRIGHT_BUSINESS_SOURCES,
+        ZapplySource,
+    )
 }
-if config.ZAPPLY_ENABLED:
-    SOURCES[ZapplySource.name] = ZapplySource
+_SWITCHED_OFF = {
+    ZapplySource.name: not config.ZAPPLY_ENABLED,
+    SifterSource.name: not config.SIFTER_ENABLED,
+}
+SOURCES: dict[str, type[Source]] = {
+    name: cls for name, cls in ALL_SOURCES.items() if not _SWITCHED_OFF.get(name)
+}
 
 # The advisory lock every ingest holds. Two-integer form; the first integer is
 # a namespace so the pair can't collide with another feature's locks (the
@@ -205,7 +222,7 @@ def _upsert_companies(db: Session, postings: list[NormalizedPosting]) -> dict[st
     return mapping
 
 
-def _row(p: NormalizedPosting, company_ids: dict[str, int], now: datetime) -> dict:
+def _row(p: NormalizedPosting, company_ids: dict[str, int], now: datetime, source: Source) -> dict:
     return {
         "source": p.source,
         "source_id": p.source_id,
@@ -231,6 +248,14 @@ def _row(p: NormalizedPosting, company_ids: dict[str, int], now: datetime) -> di
         "dedupe_key": p.dedupe_key,
         "title_key": p.title_key,
         "content_hash": p.content_hash,
+        # Recomputed by dedupe for every open posting after each ingest, so
+        # a change to the rules or the employer list reaches unchanged rows.
+        "verticals": verticals.derive(
+            p.roles, source_verticals=source.verticals_for(p.category), company_name=p.company_name
+        ),
+        "class_of": p.class_of or None,
+        "early_insight": eligibility.is_early_program(p.title, p.class_of),
+        "apply_deadline": p.apply_deadline,
         "first_seen_at": now,
         "last_seen_at": now,
     }
@@ -276,10 +301,10 @@ def ingest(
             stored = existing.get(p.source_id, _MISSING)
             if stored is _MISSING:
                 result.inserted += 1
-                to_write.append(_row(p, company_ids, now))
+                to_write.append(_row(p, company_ids, now, source))
             elif stored != p.content_hash:
                 result.updated += 1
-                to_write.append(_row(p, company_ids, now))
+                to_write.append(_row(p, company_ids, now, source))
             else:
                 unchanged_ids.append(p.source_id)
         result.unchanged = len(unchanged_ids)
@@ -294,7 +319,7 @@ def ingest(
                 constraint="uq_postings_source_source_id",
                 set_={
                     c: getattr(excluded, c)
-                    for c in _row(postings[0], company_ids, now)
+                    for c in _row(postings[0], company_ids, now, source)
                     if c not in ("source", "source_id", "first_seen_at")
                 },
             )

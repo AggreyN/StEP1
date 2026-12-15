@@ -74,6 +74,7 @@ def profile_out(profile: Profile) -> ProfileOut:
         preferred_locations=list(profile.preferred_locations or []),
         remote_ok=profile.remote_ok,
         looking_for=list(profile.looking_for or ["internship"]),
+        verticals=list(profile.verticals or ["tech"]),
         interests=[
             InterestOut(role=i.role, label=ROLE_LABELS[i.role], rank=i.rank)
             for i in sorted(profile.interests, key=lambda i: i.rank)
@@ -122,6 +123,8 @@ def put_profile(
     profile.remote_ok = body.remote_ok
     if body.looking_for is not None:
         profile.looking_for = body.looking_for
+    if body.verticals is not None:
+        profile.verticals = body.verticals
     if body.skills is not None:
         profile.resume_skills = resume_parse.canonicalize(body.skills)
 

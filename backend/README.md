@@ -874,11 +874,18 @@ original posting and does not present the data as its own.
 - [jobright.ai Data Analysis Internships](https://github.com/jobright-ai/2026-Data-Analysis-Internship)
 - [jobright.ai Business Analyst Internships](https://github.com/jobright-ai/2026-Business-Analyst-Internship)
 - [jobright.ai Product Management Internships](https://github.com/jobright-ai/2026-Product-Management-Internship)
+- [coawp US Internships 2027](https://github.com/coawp-com/US-Internships-2027) by [coawp.com](https://coawp.com) (CC BY 4.0)
+- jobright.ai business lists: [Accounting](https://github.com/jobright-ai/2026-Account-Internship), [Consulting](https://github.com/jobright-ai/2026-Consultant-Internship), [Marketing](https://github.com/jobright-ai/2026-Marketing-Internship), [Sales](https://github.com/jobright-ai/2026-Sales-Internship), [HR](https://github.com/jobright-ai/2026-HR-Internship), [Management](https://github.com/jobright-ai/2026-Management-Internship), [Legal](https://github.com/jobright-ai/2026-Legal-Internship)
 
 [Zapply Internships 2027](https://github.com/zapplyjobs/Internships-2027) is
 supported but off (`ZAPPLY_ENABLED=false`): its license, CC BY-NC-SA 4.0,
 allows only non-commercial use and requires anything built from it to be
-shared under the same license.
+shared under the same license. [Sifter](https://sifter.finance/jobs) is
+supported but off too (`SIFTER_ENABLED=false`): it publishes no licence.
+
+Postings are in the tech feed, the business feed, or both
+(`sources/verticals.py`, `docs/ARCHITECTURE.md` §2.7); a profile's
+`verticals` decides which a student is offered.
 
 Each list is a module in `app/sources/` (JSON lists through `simplify.py` and
 `vanshb03.py`, README tables through `table_sources.py` and

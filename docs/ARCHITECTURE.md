@@ -172,24 +172,27 @@ table rows. **The reason to bother is salary**: it is the only one of the three
 that publishes rates (`$60/hr`, `$62/hr`). Defer to v1.5, and if you do it,
 parse `README.md` (intern USA) and `INTERN_INTL.md` only.
 
-### 2.4 Adzuna + USAJobs — breadth beyond CS
+### 2.4 USAJobs: breadth beyond CS (not built)
 
-- **Adzuna**: `GET https://api.adzuna.com/v1/api/jobs/us/search/1?app_id=…&app_key=…`.
-  Free app_id/app_key on signup, JSON. Use it to cover non-CS majors — the
-  GitHub lists are tech-only, and if this is going to serve all of ColorStack
-  and not just the CS side, you need it. Check the current rate limit and the
-  caching/attribution terms on the developer portal before you cache results
-  in your own DB.
 - **USAJobs**: `GET https://data.usajobs.gov/api/Search?HiringPath=student`.
   Free API key; three headers required — `Host: data.usajobs.gov`,
   `User-Agent: <the email you registered>`, and `Authorization-Key: <key>`.
   `HiringPath=student` / `graduates` is exactly the federal intern
   pipeline (Pathways), and it is a real differentiator — nobody's GitHub list
   covers NIST, NSA, NASA, or the census. Very relevant at a Maryland school.
+  For the business overlap, narrow by `JobCategoryCode` (2210 IT management,
+  0343 management analysis, 0510 accounting, 1160 financial analysis, 1510
+  actuarial) and always pair it with the student hiring paths, or it returns
+  the whole federal workforce.
 
-Both go behind the same `Source` interface as the GitHub lists, and both
-degrade to a clean 503 if their key is unset — the Rackner `SAM_GOV_API_KEY`
+It would go behind the same `Source` interface as the GitHub lists, and
+degrade to a clean 503 if its key is unset — the Rackner `SAM_GOV_API_KEY`
 pattern.
+
+**Two sources this document used to name are out.** Indeed's API is retired
+(§9.2). Adzuna's terms bar using its data "in original or aggregate form"
+without written consent, which is what storing and ranking it would be.
+Breadth beyond tech comes from the business lists instead (§2.7).
 
 ### 2.5 Normalized posting record
 
@@ -197,7 +200,7 @@ Every source normalizes into one shape before it touches the DB:
 
 ```python
 NormalizedPosting(
-    source: str,            # "simplify" | "vanshb03" | "adzuna" | "usajobs"
+    source: str,            # "simplify" | "vanshb03" | "coawp" | "jobright_sales" | ...
     source_id: str,         # stable id from that source
     company_name: str,
     title: str,
@@ -222,9 +225,9 @@ is a re-backfill, not a re-scrape.
 
 ---
 
-### 2.6 What is ingested today (updated 2026-10-01)
+### 2.6 What is ingested today (updated 2026-12-15)
 
-Seven lists feed the board, each its own module behind the same `Source`
+Fifteen lists feed the board, each its own module behind the same `Source`
 interface, each with its own `ingest_runs` history, all refreshed daily by the
 in-process scheduler. Slugs and branches are settings, because the lists roll
 forward each cycle.
@@ -238,7 +241,10 @@ forward each cycle.
 | jobright.ai Data Analysis (`jobright_data`) | jobright-ai/2026-Data-Analysis-Internship | README table | internship | none stated | 100 |
 | jobright.ai Business Analyst (`jobright_business`) | jobright-ai/2026-Business-Analyst-Internship | README table | internship | none stated | 91 |
 | jobright.ai Product Management (`jobright_product`) | jobright-ai/2026-Product-Management-Internship | README table | internship | none stated | 100 |
+| coawp (`coawp`) | coawp-com/US-Internships-2027 | `listings.json` | internship | **CC BY 4.0** | 3,242 in scope of 5,174 on 2026-12-15 |
+| jobright.ai business lists (`jobright_accounting`, `_consulting`, `_marketing`, `_sales`, `_hr`, `_management`, `_legal`) | jobright-ai/2026-{Account,Consultant,Marketing,Sales,HR,Management,Legal}-Internship | README tables | internship | none stated | about 100 each, a rolling window |
 | Zapply (`zapply`), **off** | zapplyjobs/Internships-2027 | README table | internship | CC BY-NC-SA 4.0 | not ingested |
+| Sifter (`sifter`), **off** | sifter.finance/jobs.json | JSON | both | none stated | not ingested |
 
 The README tables are read by `sources/readme_table.py`: pipe and HTML
 tables, links in Markdown or anchor tags, "↳" for the company above, lock
@@ -256,14 +262,18 @@ is stored and credited, but only one is shown in the feed, in saved postings
 and in every count: postings that share an apply URL (tracking parameters
 removed), or that come from different lists and share company, title and
 city, are one job, and the copy from the most structured list is shown
-(Simplify, then vanshb03, then SpeedyApply, then jobright.ai). Copies are
-only grouped within one kind. On 2026-10-01 this folded 578 of 10,175 open
+(Simplify, then vanshb03, then coawp, then SpeedyApply, then jobright.ai),
+so a copy that links straight to the employer beats one that goes through a
+list's own site. Copies are only grouped within one kind. On 2026-10-01 this folded 578 of 10,175 open
 postings (5.7%) into others, leaving 9,597.
 
 **Attribution.** Every posting links out to the list's own link for it: the
-employer's page for Simplify, vanshb03 and SpeedyApply, and jobright.ai's
-page for the jobright.ai lists, which is the only link they publish. Every
-list is credited by name in the README and the UI.
+employer's page for Simplify, vanshb03, SpeedyApply and coawp, and
+jobright.ai's page for the jobright.ai lists, which is the only link they
+publish; those cards say "via Jobright" so a student knows a redirect is
+coming. Every list is credited by name in the README and the UI. coawp is
+the one list with a licence that asks for attribution (CC BY 4.0): a link to
+coawp.com, on the About and Privacy pages.
 
 **Zapply is not ingested.** Its LICENSE is Creative Commons
 Attribution-NonCommercial-ShareAlike 4.0: reuse is allowed only for
@@ -271,6 +281,68 @@ non-commercial purposes, and anything built from it must be shared under the
 same license. Whether StEP1 can promise both is the owner's decision, not the
 code's. The source is written and tested and turned on with
 `ZAPPLY_ENABLED=true`.
+
+**Sifter is not ingested** either, for a related reason. Its repository has
+no licence and its site terms say nothing about reuse. It does publish an MCP
+server, and that server reads one public file, `jobs.json`; the source reads
+the same file directly (no Node, none of their code run). It is the only list
+that gives class years ("Class of 2029") and apply-by dates for finance roles.
+Turned on with `SIFTER_ENABLED=true` once the owner decides that is
+permission enough.
+
+### 2.7 The business vertical
+
+**A posting can be in both feeds.** "Business Intelligence Analyst Intern"
+at a bank is a tech role and a business role, and a student in either feed
+should see it. So `postings.verticals` is a multi-valued array, derived and
+never set by hand (`sources/verticals.py`):
+
+    verticals = union of ROLE_VERTICALS[role] for each role
+              + the verticals of the list it came from
+              + business, when the title names no family and the employer
+                is a bank, insurer, accounting firm, consultancy or exchange
+
+On 2026-12-15 that put 9,521 of 11,552 shown internships in tech, 4,160 in
+business, and 2,129 in both. Counts per feed do not sum to the total, so a
+card in both says so.
+
+**Fifteen business families** were added to `roles.py`: investment banking,
+private capital, equity research, asset and wealth management, actuarial and
+insurance, real estate, accounting, corporate finance, risk, business
+systems, operations, HR, marketing, sales and consulting. They are a second
+pass, kept apart from the validated tech rules: a title keeps every role the
+tech rules give it, in the same order, and business roles fill what is left.
+Against 4,801 postings this changed 184 role lists and removed no role from
+any of them; unclassified stayed at 0.15%.
+
+**coawp is classified the other way round.** Its own category leads and the
+title rules follow, because for business roles ("Summer Analyst") its
+category says more than any title rule can. Its general engineering,
+healthcare, legal and teaching categories fit neither feed and are not
+stored.
+
+**Dedupe carries the union.** The copy shown for a group carries every
+copy's verticals, so a tech list's copy of a role that coawp files under
+capital markets is in the business feed too. The vertical filter reads the
+shown copy, after the copy is chosen. Dedupe also rederives every open
+posting's verticals after each ingest, so a change to the rules or the
+employer list reaches rows whose content did not change.
+
+**Two cycles at once.** Business recruiting runs a year or more ahead of
+tech: a junior and a sophomore are looking at different pools in the same
+month. A posting that states its classes (`class_of`, from Sifter or a title
+that says "Class of 2029") is a hard filter against the student's graduation
+year, exact or one away. Early programs (insight weeks, sophomore programs,
+discovery days) are flagged and weighted up for sophomores and younger.
+
+**What the business feed cannot do**, said in the product, not only here:
+
+1. MBB and the Big Four are effectively absent. They recruit through campus
+   programs and their own portals, not public lists.
+2. In banking, informational chats largely decide who gets an interview. The
+   app tracks applications; it cannot represent that channel.
+3. "Open" is often wrong. Classes fill months before listed deadlines, and
+   most say "rolling".
 
 ---
 
@@ -376,6 +448,8 @@ Hard filters first (these remove rows, they don't score them):
 - `active = true AND is_visible = true`
 - `degrees` overlaps the student's level, when the posting declares any
 - `terms` overlaps the student's `target_terms`, when the posting declares any
+- `verticals` overlaps the student's (tech, business or both) (§2.7)
+- `class_of` includes the student's graduation year or one next to it, when the posting declares any
 - posting older than 120 days → dropped
 
 Then a 0–100 weighted sum, each component emitting a reason string:
@@ -386,6 +460,8 @@ Then a 0–100 weighted sum, each component emitting a reason string:
 | Skills overlap | 20 | Jaccard of `resume_skills` against the posting's `search_tsv` lexemes |
 | Location | 15 | Exact metro → 15; same state → 10; remote and `remote_ok` → 15; else 0 |
 | Term precision | 15 | Exact target term → 15; adjacent term → 8 |
+| Class year | 15 | Open to your class → 15; the class next to it → 8. Only when the posting says |
+| Early program | 10 | An insight week or sophomore program, for sophomores and younger. Only ever adds |
 | Freshness | 10 | `10 · exp(-days_since_posted / 30)` |
 | Company signal | 10 | Saved/applied-to a peer company before, or a repeat employer of UMD students |
 
@@ -569,7 +645,8 @@ $82–109k, JHU APL Laurel, Peraton Herndon), confirming the postings are
 visible to a person, just not reachable through any key a deployed service
 could hold. Use that kind of manual lookup to sanity-check coverage or
 hand-curate a seed list if you want to. **It is not something your deployed
-app can call.** Treat Adzuna and USAJobs as the answer for breadth.
+app can call.** Breadth comes from coawp and the business lists (§2.7), and
+later USAJobs (§2.4). Not Adzuna, whose terms forbid storing its data.
 
 And don't scrape Indeed or company career pages to work around this. It
 violates their terms, it breaks constantly, and it is the kind of thing that
@@ -722,7 +799,7 @@ StEP1/
 │       │                applications outreach integrations
 │       ├── services/   secrets storage matching resume_parse
 │       │                outreach gmail github
-│       ├── sources/    base simplify vanshb03 adzuna usajobs
+│       ├── sources/    base simplify vanshb03 coawp sifter table_sources roles verticals
 │       └── llm/        gateway bedrock_client prompts mock
 ├── ingestion/
 │   └── handler.py             ← Lambda entrypoint, imports backend.app.sources
@@ -753,7 +830,7 @@ the Rackner schedule.
 | 6 | Frontend: login, onboarding form, "starting your career…", dashboard, save | 5 |
 | 7 | Applications + event timeline + stepper UI | 6 |
 | 8 | Deploy: ECR + ECS Express Mode + RDS + Amplify + `AUTH_MODE=cognito` | 7 |
-| 9 | Adzuna + USAJobs sources; EventBridge nightly ingest | 8 |
+| 9 | USAJobs source; EventBridge nightly ingest | 8 |
 | 10 | GitHub OAuth → skill seeding | 8 |
 | 11 | Outreach queue + Bedrock drafts | 7 |
 | 12 | Gmail (testing mode) → auto events | 11 |
@@ -779,9 +856,8 @@ that costs money, and nothing before it is wasted if you stop there.
    in front of ColorStack UMD? That single answer changes the Gmail decision
    (testing mode vs assessment), the Cognito tier, and how much the licensing
    and PII sections in §9 matter.
-4. **Scope beyond tech?** The GitHub lists are CS/quant/hardware only. If this
-   should serve business, public health, and engineering majors too, Adzuna and
-   USAJobs move from step 9 to step 3.
+4. **Scope beyond tech?** Answered: business is the second vertical (§2.7).
+   Public health and non-software engineering are still out of scope.
 
 Answer 1–3 and the next deliverable is steps 1–3 of §12 scaffolded and pushed
 to `AggreyN/StEP1`.

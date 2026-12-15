@@ -11,16 +11,31 @@ import json
 
 import pytest
 
-from app.services import chat_tools
+from app.services import chat_tools, postings
 from tests.conftest import ALPHA_NOTE, fenced_json
 from tests.conftest import run_tool as run
 
 PERSONAL = ("user", "email", "account", "owner", "person")
 
 
+def _without_role_keys(node):
+    """The schema minus the role filter's enum. Role keys are fixed strings
+    of ours, and one ("accounting_audit_tax") happens to contain "account";
+    everything else, including every property name, is still checked."""
+    if isinstance(node, dict):
+        return {
+            k: _without_role_keys(v)
+            for k, v in node.items()
+            if not (k == "enum" and set(v) <= postings.FILTERABLE_ROLES)
+        }
+    if isinstance(node, list):
+        return [_without_role_keys(v) for v in node]
+    return node
+
+
 def test_no_tool_schema_can_name_a_person():
     for tool in chat_tools.TOOLS.values():
-        schema = json.dumps(tool.schema).lower()
+        schema = json.dumps(_without_role_keys(tool.schema)).lower()
         for word in PERSONAL:
             assert word not in schema, f"{tool.name}'s schema mentions {word!r}"
 

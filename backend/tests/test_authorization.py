@@ -294,6 +294,10 @@ def _scores_are_the_callers(r, w, client):
     _no_application_or_save(r, w, client)
 
 
+def _nothing_listed(r, w, client):
+    assert r.json()["items"] == [] and r.json()["total"] == 0
+
+
 def _is_b(r, w, client):
     assert r.json()["email"] == "bravo@example.com" and r.json()["id"] == w.b_id
 
@@ -437,6 +441,12 @@ def cases(w: World) -> dict[tuple[str, str], list[Attempt]]:
         ("GET", "/feed"): [
             Attempt("b", "reads the feed", "GET", "/feed?page_size=100", OWN,
                     check=_scores_are_the_callers),
+            # A narrower view of the same feed: still B's own scores, never A's.
+            Attempt("b", "reads the feed by vertical", "GET",
+                    "/feed?page_size=100&vertical=tech", OWN, check=_scores_are_the_callers),
+            # A vertical B never chose shows nothing, not a feed scored for someone who did.
+            Attempt("b", "asks for a vertical it did not choose", "GET",
+                    "/feed?page_size=100&vertical=business", OWN, check=_nothing_listed),
             Attempt("c", "reads the feed before onboarding", "GET", "/feed", 409),
         ],
         ("GET", "/feed/status"): [
