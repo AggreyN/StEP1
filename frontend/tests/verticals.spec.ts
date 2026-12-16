@@ -38,8 +38,19 @@ test("choosing both feeds is saved, offers business fields, and shows the three 
   await signInDemo(page);
   await page.goto("/onboarding");
   await expect(page.getByRole("button", { name: "+ Investment Banking & M&A" })).toHaveCount(0);
+  await expect(page.getByTestId("unranked-feed")).toHaveCount(0);
+  // Data & Business Analytics is in both feeds, so it alone would satisfy the
+  // business side. Without it, nothing ranked is a business field.
+  await page.getByRole("button", { name: "Remove Data & Business Analytics" }).click();
   await page.getByTestId("verticals").getByRole("button", { name: /^Business and finance/ }).click();
   await expect(page.getByRole("button", { name: "+ Investment Banking & M&A" })).toBeVisible();
+  // The business fields arrive as their own group, and the page says why it matters.
+  await expect(page.getByTestId("field-group").filter({ hasText: "Business and finance" })).toContainText("Investment Banking & M&A");
+  await expect(page.getByTestId("unranked-feed")).toContainText("None of your ranked fields is in business and finance");
+  await page.getByRole("button", { name: "+ Investment Banking & M&A" }).click();
+  await expect(page.getByTestId("unranked-feed")).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove Investment Banking & M&A" }).click();
+  await page.getByRole("button", { name: "+ Data & Business Analytics" }).click();
 
   await chooseFeeds(page, ["Tech", "Business and finance"]);
   expect((await lastProfilePut(page))?.verticals).toEqual(["tech", "business"]);
@@ -59,8 +70,9 @@ test("the Feed filter narrows to one feed, and a posting in both says so", async
   await signInDemo(page);
   await chooseFeeds(page, ["Tech", "Business and finance"]);
 
-  await page.getByTestId("vertical-filter").selectOption("business");
+  await page.getByTestId("vertical-filter").getByRole("radio", { name: "Business and finance" }).click();
   await expect(page).toHaveURL(/vertical=business/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Business and finance matches");
   const early = page.getByTestId("posting-card").filter({ hasText: "Sophomore Summer Analyst Program" });
   await expect(early).toBeVisible();
   await expect(early.getByTestId("early-tag")).toHaveText("Early program");
@@ -71,7 +83,7 @@ test("the Feed filter narrows to one feed, and a posting in both says so", async
   const both = page.getByTestId("posting-card").filter({ hasText: "Business Analyst Intern" });
   await expect(both.getByTestId("both-tag")).toHaveText("Tech and business");
 
-  await page.getByTestId("vertical-filter").selectOption("tech");
+  await page.getByTestId("vertical-filter").getByRole("radio", { name: "Tech" }).click();
   await expect(page.getByText("Sophomore Summer Analyst Program")).toHaveCount(0);
   await expect(page.getByTestId("business-limits")).toHaveCount(0);
 

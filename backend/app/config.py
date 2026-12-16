@@ -316,6 +316,11 @@ INGEST_CHECK_MINUTES = float(os.getenv("INGEST_CHECK_MINUTES", "30"))
 # and then, after the task's stop timeout (30 seconds unless changed), kills
 # the process. This and the server's own drain time must fit inside that.
 INGEST_SHUTDOWN_GRACE_S = float(os.getenv("INGEST_SHUTDOWN_GRACE_S", "15"))
+# How long each nightly job waits after its last successful run. A job is
+# looked at every INGEST_CHECK_MINUTES, so a failed run is retried that soon
+# whatever these say.
+GHOST_INTERVAL_HOURS = float(os.getenv("GHOST_INTERVAL_HOURS", "24"))
+RETENTION_INTERVAL_HOURS = float(os.getenv("RETENTION_INTERVAL_HOURS", "24"))
 
 # --- Matching ---
 # Postings older than this are hard-filtered out of the feed. Most intern reqs
