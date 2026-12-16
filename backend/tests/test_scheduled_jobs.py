@@ -15,7 +15,7 @@ from app import config
 from app.models import Application, JobRun
 from app.services import ingest_scheduler
 from app.services.ingest_scheduler import JOBS_LOCK_KEY, Job, run_due_jobs
-from app.sources import backfill
+from app.sources import backfill, base
 from tests.conftest import make_row, onboard, register, seed
 
 
@@ -109,6 +109,28 @@ def test_a_run_a_dead_process_left_unfinished_is_closed_and_redone(db):
     assert second.error is None and job.calls == 1
 
 
+def test_sigterm_between_two_due_jobs_stops_before_the_second(db):
+    """Shutdown during the first job lets it finish and record itself, then
+    stops: the second is left for the next process, which finds it due."""
+    first, second = Counting(), Counting()
+
+    def stops_the_process(db_, now):
+        base.cancel.set()  # what the SIGTERM handler does
+        return first(db_, now)
+
+    jobs = {"first": nightly("first", stops_the_process), "second": nightly("second", second)}
+    try:
+        assert run_due_jobs(jobs) == ["first"]
+    finally:
+        base.cancel.clear()
+    assert (first.calls, second.calls) == (1, 0)
+    (run,) = runs(db)
+    assert (run.job, run.error, run.affected) == ("first", None, 3)
+
+    # The next process picks up exactly what was left.
+    assert run_due_jobs(jobs) == ["second"]
+
+
 # --------------------------------------------------------------------------- #
 # Locks
 # --------------------------------------------------------------------------- #
@@ -153,6 +175,25 @@ def test_ghosting_runs_from_the_scheduler(client, db, monkeypatch):
 
 def test_ghosting_is_registered_nightly():
     assert ingest_scheduler.JOBS["ghost"].every == timedelta(hours=24)
+
+
+@pytest.mark.parametrize(
+    ("setting", "job"),
+    [("GHOST_INTERVAL_HOURS", "ghost"), ("RETENTION_INTERVAL_HOURS", "chat_retention")],
+)
+def test_each_interval_is_a_setting(monkeypatch, setting, job):
+    """Read when the module loads, as the other settings are."""
+    import importlib
+
+    monkeypatch.setenv(setting, "6")
+    try:
+        importlib.reload(config)
+        jobs = importlib.reload(ingest_scheduler).JOBS
+        assert jobs[job].every == timedelta(hours=6)
+    finally:
+        monkeypatch.delenv(setting)
+        importlib.reload(config)
+        importlib.reload(ingest_scheduler)
 
 
 # --------------------------------------------------------------------------- #

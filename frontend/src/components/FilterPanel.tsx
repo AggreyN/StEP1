@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { EMPTY_FILTERS, activeFilterKeys } from "@/lib/filters";
 import { TERMS } from "@/lib/labels";
-import { ROLE_KEYS, VERTICAL_LABELS, roleLabel, rolesFor } from "@/lib/roles";
+import { ROLE_KEYS, roleLabel, rolesFor } from "@/lib/roles";
 import type { FeedFilters, Vertical } from "@/lib/types";
 import { CheckIcon } from "./icons";
 
@@ -42,7 +42,6 @@ export function FilterPanel({
   }, [loc, value, onChange]);
 
   const active = activeFilterKeys(value).length;
-  const both = verticals?.includes("tech") && verticals.includes("business");
   // Only the roles that can appear in the feeds being shown, plus any already
   // ticked, so a link from another view never hides an active filter.
   const inView = rolesFor(value.vertical ? [value.vertical] : (verticals ?? ["tech", "business"]));
@@ -63,26 +62,6 @@ export function FilterPanel({
             </button>
           )}
         </div>
-      )}
-
-      {(both || value.vertical) && (
-        <label className="block">
-          <span className="mb-1.5 block font-medium">Feed</span>
-          <select
-            className={field}
-            value={value.vertical}
-            onChange={(e) => onChange({ ...value, vertical: e.target.value as FeedFilters["vertical"] })}
-            aria-label="Feed"
-            data-testid="vertical-filter"
-          >
-            <option value="">Tech and business</option>
-            {(["tech", "business"] as const).map((v) => (
-              <option key={v} value={v}>
-                {VERTICAL_LABELS[v]}
-              </option>
-            ))}
-          </select>
-        </label>
       )}
 
       <fieldset>

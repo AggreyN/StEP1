@@ -9,7 +9,8 @@ import { useRequireAuth } from "@/lib/auth";
 import { DEFAULT_SCHOOL, DEGREE_LEVELS, TERMS } from "@/lib/labels";
 import { LIMITS, tooLong } from "@/lib/limits";
 import type { PostingKind, Profile, Resume, Vertical } from "@/lib/types";
-import { VERTICAL_LABELS, rolesFor } from "@/lib/roles";
+import { VERTICAL_LABELS, roleVerticals, rolesFor } from "@/lib/roles";
+import type { RoleKey } from "@/lib/types";
 import { AppShell } from "@/components/AppShell";
 import { ChipInput } from "@/components/ChipInput";
 import { DeleteAccount } from "@/components/DeleteAccount";
@@ -151,6 +152,25 @@ export default function OnboardingPage() {
     }
   }
 
+  // Fields grouped by feed, so turning a feed on shows its fields as a block
+  // rather than a few more buttons at the end of a long list.
+  const offered = rolesFor(verticals);
+  const inGroup = (want: "tech" | "business" | "both") =>
+    offered.filter((k) => {
+      const v = roleVerticals(k);
+      return want === "both" ? v.length === 2 : v.length === 1 && v[0] === want;
+    });
+  const fieldGroups = [
+    { label: "Tech", keys: inGroup("tech") },
+    { label: "Business and finance", keys: inGroup("business") },
+    { label: "In both", keys: inGroup("both") },
+  ];
+  // A feed with none of its fields ranked still lists, but everything in it
+  // scores low. Say so at the moment the feed is turned on.
+  const unranked = verticals.filter(
+    (v) => !interests.some((k) => roleVerticals(k as RoleKey).includes(v))
+  );
+
   const interestsOk = interests.length >= MIN_INTERESTS && interests.length <= MAX_INTERESTS;
   const gradYearNum = Number(gradYear);
   const schoolError = tooLong("School", school, LIMITS.school);
@@ -248,7 +268,13 @@ export default function OnboardingPage() {
           </Section>
 
           <Section title="Fields of interest" hint={`Pick ${MIN_INTERESTS}–${MAX_INTERESTS} and put your top choice first. #1 scores highest.`}>
-            <InterestRanker value={interests} onChange={setInterests} options={rolesFor(verticals)} />
+            {unranked.length > 0 && interests.length > 0 && (
+              <p className="mb-3 rounded-control bg-accent-soft px-3 py-2 text-sm text-accent-text" data-testid="unranked-feed" role="status">
+                None of your ranked fields is in {unranked.map((v) => VERTICAL_LABELS[v].toLowerCase()).join(" or ")}, so those postings
+                will score low. Add one from the {unranked.map((v) => VERTICAL_LABELS[v]).join(" and ")} group below.
+              </p>
+            )}
+            <InterestRanker value={interests} onChange={setInterests} options={offered} groups={fieldGroups} />
           </Section>
 
           <Section title="School">

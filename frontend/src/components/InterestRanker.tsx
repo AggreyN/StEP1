@@ -19,11 +19,14 @@ export function InterestRanker({
   value,
   onChange,
   options = ROLE_KEYS,
+  groups,
 }: {
   value: string[];
   onChange: (v: string[]) => void;
   /** The fields that can be added. Already ranked ones stay either way. */
   options?: readonly string[];
+  /** Headed groups for the fields that can be added, in place of one list. */
+  groups?: { label: string; keys: readonly string[] }[];
 }) {
   // Said aloud by screen readers after each change (the list is visual).
   const [announcement, setAnnouncement] = useState("");
@@ -44,7 +47,6 @@ export function InterestRanker({
     onChange([...value, key]);
     setAnnouncement(`${roleLabel(key)} added as number ${value.length + 1}.`);
   };
-  const available = options.filter((k) => !value.includes(k));
   const err = interestError(value.length);
 
   return (
@@ -113,11 +115,14 @@ export function InterestRanker({
         {err ?? `${value.length} picked. Reorder so your top choice is #1.`}
       </p>
 
-      {available.length > 0 && (
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-faint">Add a field</p>
+      {(groups ?? [{ label: "Add a field", keys: options }])
+        .map((g) => ({ ...g, keys: g.keys.filter((k) => !value.includes(k)) }))
+        .filter((g) => g.keys.length > 0)
+        .map((g) => (
+        <div className="mt-4" key={g.label} data-testid="field-group">
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-faint">{g.label}</p>
           <div className="flex flex-wrap gap-2">
-            {available.map((key) => (
+            {g.keys.map((key) => (
               <button
                 type="button"
                 key={key}
@@ -129,7 +134,7 @@ export function InterestRanker({
             ))}
           </div>
         </div>
-      )}
+        ))}
     </div>
   );
 }

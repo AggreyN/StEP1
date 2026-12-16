@@ -181,6 +181,8 @@ due 24 hours after this one.
 | `AUTO_INGEST` | `true` when `APP_ENV=dev`, otherwise `false` | `false` turns automatic refresh off; the listings then change only when you run the backfill |
 | `INGEST_INTERVAL_HOURS` | `24` | How old a source's last success may be before it is pulled again |
 | `INGEST_CHECK_MINUTES` | `30` | How often the API looks. Also how late a refresh can be, and how soon a failed one is retried |
+| `GHOST_INTERVAL_HOURS` | `24` | How long the ghosting job waits after its last successful run |
+| `RETENTION_INTERVAL_HOURS` | `24` | The same, for deleting assistant conversations past `CHAT_RETENTION_DAYS` |
 
 Automatic refresh is off by default outside development because the
 production design pulls from a scheduled Lambda (§1 of the architecture

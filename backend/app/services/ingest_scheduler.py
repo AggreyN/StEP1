@@ -199,9 +199,17 @@ def _chat_retention(db: Session, now: datetime) -> int:
 JOBS: dict[str, Job] = {
     job.name: job
     for job in (
-        Job("ghost", timedelta(hours=24), timeline.ghost_stale_applications),
+        Job(
+            "ghost",
+            timedelta(hours=config.GHOST_INTERVAL_HOURS),
+            timeline.ghost_stale_applications,
+        ),
         # The privacy policy promises this one.
-        Job("chat_retention", timedelta(hours=24), _chat_retention),
+        Job(
+            "chat_retention",
+            timedelta(hours=config.RETENTION_INTERVAL_HOURS),
+            _chat_retention,
+        ),
     )
 }
 

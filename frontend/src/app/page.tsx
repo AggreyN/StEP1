@@ -22,6 +22,7 @@ import {
 import type { FeedFilters, FeedSort, Page, Posting, Vertical } from "@/lib/types";
 import { AppShell } from "@/components/AppShell";
 import { Dialog } from "@/components/Dialog";
+import { FeedSwitch } from "@/components/FeedSwitch";
 import { FilterPanel } from "@/components/FilterPanel";
 import { FreshnessLine } from "@/components/FreshnessLine";
 import { PostingList } from "@/components/PostingList";
@@ -159,6 +160,9 @@ function Dashboard() {
   if (!authed) return null;
 
   const activeCount = activeFilterKeys(shown).length;
+  const both = !!verticals?.includes("tech") && !!verticals?.includes("business");
+  const heading =
+    shown.vertical === "business" ? "Business and finance matches" : shown.vertical === "tech" ? "Tech matches" : "Your matches";
   const showsBusiness = shown.vertical ? shown.vertical === "business" : !!verticals?.includes("business");
   const countLabel = `${total} posting${total === 1 ? "" : "s"}`;
   const order = SORT_OPTIONS.find((o) => o.value === sort)?.phrase ?? "";
@@ -180,7 +184,7 @@ function Dashboard() {
               the right. On a phone the controls wrap onto their own row. */}
           <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2.5">
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight">Your matches</h1>
+              <h1 className="text-xl font-semibold tracking-tight">{heading}</h1>
               <p className="tnum text-sm text-muted" data-testid="feed-total">
                 {loading ? "Loading…" : summary}
               </p>
@@ -194,6 +198,10 @@ function Dashboard() {
               </Button>
             </div>
           </div>
+
+          {(both || shown.vertical) && (
+            <FeedSwitch value={shown.vertical} onChange={(v) => setFilters({ ...shown, vertical: v })} />
+          )}
 
           {error && (
             <div className="mb-3">
