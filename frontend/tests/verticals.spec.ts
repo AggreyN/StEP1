@@ -23,15 +23,27 @@ async function chooseFeeds(page: Page, names: ("Tech" | "Business and finance")[
   await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
 }
 
-test("a tech-only profile sees no business note, no Feed filter and no business-only postings", async ({ page }) => {
+test("a tech-only profile sees the switch, no business note and no business-only postings", async ({ page }) => {
   await signInDemo(page);
   await page.goto("/");
   await expect(page.getByTestId("posting-card").first()).toBeVisible();
   await expect(page.getByTestId("business-limits")).toHaveCount(0);
-  await expect(page.getByTestId("vertical-filter")).toHaveCount(0);
+  await expect(page.getByTestId("vertical-filter")).toBeVisible();
   await expect(page.getByText("Sophomore Summer Analyst Program")).toHaveCount(0);
   // Business-only roles are not offered as filters to a tech-only profile.
   await expect(page.getByRole("checkbox", { name: "Investment Banking & M&A" })).toHaveCount(0);
+});
+
+test("choosing a feed the profile leaves out says how to turn it on", async ({ page }) => {
+  await signInDemo(page);
+  await page.goto("/");
+  await page.getByTestId("vertical-filter").getByRole("radio", { name: "Business and finance" }).click();
+  const off = page.getByTestId("off-feed");
+  await expect(off).toContainText("Your profile doesn't include business and finance listings.");
+  await expect(off).not.toContainText("\u2014");
+  await expect(page.getByTestId("posting-card")).toHaveCount(0);
+  await off.getByRole("link", { name: "Open your profile" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
 });
 
 test("choosing both feeds is saved, offers business fields, and shows the three limits", async ({ page }) => {

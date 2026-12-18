@@ -23,6 +23,7 @@ import type { FeedFilters, FeedSort, Page, Posting, Vertical } from "@/lib/types
 import { AppShell } from "@/components/AppShell";
 import { Dialog } from "@/components/Dialog";
 import { FeedSwitch } from "@/components/FeedSwitch";
+import { VERTICAL_LABELS } from "@/lib/roles";
 import { FilterPanel } from "@/components/FilterPanel";
 import { FreshnessLine } from "@/components/FreshnessLine";
 import { PostingList } from "@/components/PostingList";
@@ -160,7 +161,9 @@ function Dashboard() {
   if (!authed) return null;
 
   const activeCount = activeFilterKeys(shown).length;
-  const both = !!verticals?.includes("tech") && !!verticals?.includes("business");
+  // A feed the profile leaves out has nothing to list: the API only returns
+  // the profile's own feeds. Say how to turn it on instead of showing 0.
+  const offFeed = shown.vertical && verticals && !verticals.includes(shown.vertical) ? shown.vertical : null;
   const heading =
     shown.vertical === "business" ? "Business and finance matches" : shown.vertical === "tech" ? "Tech matches" : "Your matches";
   const showsBusiness = shown.vertical ? shown.vertical === "business" : !!verticals?.includes("business");
@@ -186,7 +189,7 @@ function Dashboard() {
             <div className="min-w-0">
               <h1 className="text-xl font-semibold tracking-tight">{heading}</h1>
               <p className="tnum text-sm text-muted" data-testid="feed-total">
-                {loading ? "Loading…" : summary}
+                {offFeed ? "Not in your profile" : loading ? "Loading…" : summary}
               </p>
               <FreshnessLine />
             </div>
@@ -199,7 +202,7 @@ function Dashboard() {
             </div>
           </div>
 
-          {(both || shown.vertical) && (
+          {(verticals || shown.vertical) && (
             <FeedSwitch value={shown.vertical} onChange={(v) => setFilters({ ...shown, vertical: v })} />
           )}
 
@@ -209,9 +212,11 @@ function Dashboard() {
             </div>
           )}
 
-          {showsBusiness && <BusinessLimits />}
+          {showsBusiness && !offFeed && <BusinessLimits />}
 
-          {loading ? (
+          {offFeed ? (
+            <OffFeed vertical={offFeed} />
+          ) : loading ? (
             <CardSkeletons />
           ) : !current ? null : items.length === 0 ? (
             <EmptyState filters={filters} relaxations={relaxations} onRelax={setFilters} business={showsBusiness} />
@@ -237,6 +242,21 @@ function Dashboard() {
         </Button>
       </Dialog>
     </AppShell>
+  );
+}
+
+function OffFeed({ vertical }: { vertical: Vertical }) {
+  return (
+    <div data-testid="off-feed" className="rounded-card border border-dashed border-line-strong p-6 text-center">
+      <p className="font-medium">Your profile doesn&apos;t include {VERTICAL_LABELS[vertical].toLowerCase()} listings.</p>
+      <p className="mt-1 text-sm text-muted">
+        Turn on {VERTICAL_LABELS[vertical]} under &quot;Which listings&quot; on your profile, and rank at least one of its
+        fields so those postings score well.{" "}
+        <Link href="/onboarding" className="font-medium text-accent-text underline underline-offset-2">
+          Open your profile
+        </Link>
+      </p>
+    </div>
   );
 }
 
