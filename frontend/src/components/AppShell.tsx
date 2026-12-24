@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, type ReactNode } from "react";
-import { clearSession, signOut } from "@/lib/auth";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { getApplications } from "@/lib/api";
+import { clearSession, signOut, useAuthState } from "@/lib/auth";
 import { AUTH_MODE } from "@/lib/config";
 import { useMe } from "@/lib/me";
+import { onWaiting, readWaiting, serverWaiting } from "@/lib/sessionCache";
 import { ChatPanel, setChatOpen, useChatOpen } from "./ChatPanel";
 import { ChatIcon } from "./icons";
 import { SiteFooter } from "./SiteFooter";
@@ -22,6 +24,35 @@ const NAV = [
 /** Pages that belong to a tab without living under its address. */
 const ALSO = { "/resumes": ["/resume", "/tailor"], "/applications": ["/application"] } as Record<string, string[]>;
 
+/** Applications nobody has answered yet, or null until that is known. The
+ *  last number stays up while a newer one is fetched. */
+function useWaiting(fetchedByPage: boolean): number | null {
+  const auth = useAuthState();
+  const { count, stale } = useSyncExternalStore(onWaiting, readWaiting, serverWaiting);
+  useEffect(() => {
+    // Fetching the list records the count (see getApplications). A failure
+    // only means no number.
+    if (auth === "in" && stale && !fetchedByPage) getApplications().catch(() => {});
+  }, [auth, stale, fetchedByPage]);
+  return auth === "in" ? count : null;
+}
+
+/** A quiet number, not a badge: nothing in a job search is an emergency. */
+function WaitingCount({ n, className }: { n: number | null; className: string }) {
+  if (!n) return null;
+  return (
+    <span
+      data-testid="waiting-count"
+      title={`${n} waiting on a reply`}
+      className={`${className} font-mono text-[11px] font-normal text-faint`}
+    >
+      <span className="sr-only">, </span>
+      {n}
+      <span className="sr-only"> waiting on a reply</span>
+    </span>
+  );
+}
+
 export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const path = usePathname();
   const router = useRouter();
@@ -32,6 +63,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   // Profile page instead, so the tab bar keeps five items.
   const me = useMe();
   const desktopNav = me?.is_admin ? [...NAV, { href: "/admin", label: "Admin" }] : NAV;
+  const waiting = useWaiting(path === "/applications");
   const chatOpen = useChatOpen();
   const askButton = useRef<HTMLButtonElement>(null);
 
@@ -61,6 +93,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
                 }`}
               >
                 {n.label}
+                {n.href === "/applications" && <WaitingCount n={waiting} className="ml-1.5" />}
               </Link>
             ))}
           </nav>
@@ -114,6 +147,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
             }`}
           >
             {n.label}
+            {n.href === "/applications" && <WaitingCount n={waiting} className="absolute right-1.5 top-1.5" />}
           </Link>
         ))}
       </nav>
