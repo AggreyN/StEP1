@@ -29,6 +29,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AUTH_MODE } from "./config";
 import { refresh, rememberReturnTo, signOutUrl, type Tokens } from "./cognito";
+import { forgetReturning } from "./returning";
 import { clearSessionCache } from "./sessionCache";
 import type { User } from "./types";
 
@@ -113,6 +114,7 @@ export function clearSession() {
     // ignore
   }
   clearSessionCache();
+  forgetReturning();
   listeners.forEach((l) => l());
 }
 
