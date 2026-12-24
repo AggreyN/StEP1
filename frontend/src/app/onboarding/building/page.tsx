@@ -9,10 +9,20 @@ import { ApiError, getFeedStatus } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
 import type { FeedStatus } from "@/lib/types";
 import { Wordmark } from "@/components/Wordmark";
+import { CheckIcon } from "@/components/icons";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ErrorNote, ProgressBar } from "@/components/ui";
 
 const SLOW_AFTER_MS = 30_000;
+
+/** A finished step, said as finished: "Scanning 4,139 open internships" ->
+ *  "Scanned 4,139 open internships". The API only names steps in progress. */
+const DONE: [RegExp, string][] = [
+  [/^Reading /, "Read "],
+  [/^Scanning /, "Scanned "],
+  [/^Ranking /, "Ranked "],
+];
+const finished = (step: string) => DONE.reduce((s, [doing, done]) => s.replace(doing, done), step);
 
 function Building() {
   const authed = useRequireAuth();
@@ -21,6 +31,7 @@ function Building() {
   const initialRetry = Math.max(0.5, Number(params.get("retry")) || 1);
 
   const [status, setStatus] = useState<FeedStatus | null>(null);
+  const [steps, setSteps] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
   // Set when the API says to slow down (429). Polling stops until the
@@ -41,6 +52,7 @@ function Building() {
         if (cancelled) return;
         setError(null);
         setStatus(s);
+        setSteps((seen) => (seen.includes(s.step) ? seen : [...seen, s.step]));
         if (s.state === "ready") {
           router.replace("/");
           return;
@@ -89,6 +101,16 @@ function Building() {
           </span>
           <span className="tnum text-muted">{Math.round(pct)}%</span>
         </div>
+        {steps.length > 1 && (
+          <ul className="space-y-1 text-sm text-muted" data-testid="building-done">
+            {steps.slice(0, -1).map((step) => (
+              <li key={step} className="tnum flex items-center gap-1.5">
+                <CheckIcon className="text-positive" />
+                {finished(step)}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {error && !paused && (
