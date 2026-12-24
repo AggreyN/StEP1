@@ -181,6 +181,13 @@ body {
   scale: 0.99;
 }
 
+/* The old list while a new one loads: untouched for 150ms (most answers are
+   in by then), dimmed after that. */
+.feed-stale {
+  opacity: 0.5;
+  transition: opacity 150ms ease-out 150ms;
+}
+
 ::placeholder {
   color: var(--faint);
   opacity: 1;
