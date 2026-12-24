@@ -243,7 +243,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}
-      className="fixed inset-y-0 right-0 z-30 flex w-full flex-col border-l border-line bg-surface text-fg sm:w-[400px]"
+      className="fixed inset-y-0 right-0 z-30 flex w-full flex-col pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] border-l border-line bg-surface text-fg sm:w-[400px]"
     >
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-3 sm:h-14">
         <h2 id="chat-heading" className="mr-auto text-base font-semibold">
@@ -279,7 +279,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
             role="log"
             aria-live="polite"
             aria-label="Conversation"
-            className="flex-1 space-y-4 overflow-y-auto px-4 py-4"
+            className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4"
           >
             {!loaded ? null : messages.length === 0 ? (
               <div data-testid="chat-empty">
@@ -403,7 +403,7 @@ function History({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-4" data-testid="chat-history">
+    <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4" data-testid="chat-history">
       {error && <ErrorNote>{error}</ErrorNote>}
       {items?.length === 0 && <p className="text-sm text-muted">No conversations yet.</p>}
       {items && items.length > 0 && (

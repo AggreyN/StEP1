@@ -8,7 +8,7 @@ const link = "underline underline-offset-2 hover:text-muted";
 
 export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
   return (
-    <footer className="font-ui mt-auto border-t border-line px-4 py-5 text-center text-xs leading-5 text-faint">
+    <footer className="font-ui mt-auto border-t border-line px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 text-center text-xs leading-5 text-faint">
       <p>
         Listings from{" "}
         {SOURCES.map((src, i) => (
