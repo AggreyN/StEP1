@@ -1,10 +1,10 @@
 "use client";
 // Dashboard: the feed, newest first by default. Filters and sort order live in
 // the URL so a view is linkable and survives reload.
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ApiError, PAGE_SIZE, getFeed, getProfile } from "@/lib/api";
+import { ApiError, PAGE_SIZE, getFeed, getFeedPages, getProfile } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
 import {
   EMPTY_FILTERS,
@@ -19,6 +19,7 @@ import {
   withoutFilter,
   type Relaxation,
 } from "@/lib/filters";
+import { FEED_FRESH_MS, noteScroll, readFeed, readVerticals, writeFeed, writeVerticals } from "@/lib/sessionCache";
 import type { FeedFilters, FeedSort, Page, Posting, Vertical } from "@/lib/types";
 import { AppShell } from "@/components/AppShell";
 import { Dialog } from "@/components/Dialog";
@@ -30,6 +31,28 @@ import { PostingList } from "@/components/PostingList";
 import { SortControl } from "@/components/SortControl";
 import { FilterIcon } from "@/components/icons";
 import { Button, CardSkeletons, ErrorNote, Spinner } from "@/components/ui";
+
+const SKELETON_AFTER_MS = 1000;
+
+interface Loaded {
+  key: string;
+  page: Page<Posting>;
+  /** When the API answered. */
+  at: number;
+}
+
+const queryOf = (key: string) => key.split("#")[0];
+
+/** `fresh` replaces the first pages of the list; anything loaded past it stays. */
+function refreshed(held: Loaded | null, key: string, fresh: Page<Posting>): Page<Posting> {
+  if (held?.key !== key || held.page.page <= fresh.page) return fresh;
+  const ids = new Set(fresh.items.map((p) => p.id));
+  return {
+    ...held.page,
+    total: fresh.total,
+    items: [...fresh.items, ...held.page.items.filter((p) => !ids.has(p.id))],
+  };
+}
 
 function Dashboard() {
   const authed = useRequireAuth();
@@ -45,19 +68,25 @@ function Dashboard() {
   // The key covers filters and sort, so changing either starts again at page 1.
   const [reload, setReload] = useState(0);
   const key = `${queryKey}#${reload}`;
-  const [data, setData] = useState<{ key: string; page: Page<Posting> } | null>(null);
+  // Coming back to this screen starts from the list it was left with.
+  const [seed] = useState(() => readFeed(queryKey));
+  const [data, setData] = useState<Loaded | null>(() => (seed ? { key, page: seed.page, at: seed.at } : null));
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const [relaxed, setRelaxed] = useState<{ key: string; list: Relaxation[] } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   // The profile's feeds decide whether the Feed filter and the business
   // note appear. A failure here only hides them; the feed itself still loads.
-  const [verticals, setVerticals] = useState<Vertical[] | undefined>(undefined);
+  const [verticals, setVerticals] = useState<Vertical[] | undefined>(readVerticals);
   useEffect(() => {
     if (!authed) return;
     let cancelled = false;
     getProfile()
-      .then((p) => !cancelled && p && setVerticals(p.verticals))
+      .then((p) => {
+        if (cancelled || !p) return;
+        writeVerticals(p.verticals);
+        setVerticals(p.verticals);
+      })
       .catch(() => {});
     return () => {
       cancelled = true;
@@ -96,18 +125,43 @@ function Dashboard() {
   const withEdits = (items: Posting[], since: number) =>
     items.map((p) => edits.current.filter((e) => e.id === p.id && e.at >= since).reduce((acc, e) => e.fn(acc), p));
 
-  // Fetch page 1 whenever the URL's filters or sort change.
+  // Keep what is on screen for the next visit, and where it was scrolled to.
+  const held = useRef(data);
+  useEffect(() => {
+    held.current = data;
+    if (data) writeFeed(queryOf(data.key), data.page, data.at);
+  }, [data]);
+  useLayoutEffect(() => {
+    if (!authed || !seed) return;
+    const { scrollY } = seed;
+    window.scrollTo(0, scrollY);
+    // Again after the first paint: the router scrolls a new page to its top.
+    const frame = requestAnimationFrame(() => window.scrollTo(0, scrollY));
+    return () => cancelAnimationFrame(frame);
+  }, [authed, seed]);
+  useLayoutEffect(() => {
+    const note = () => noteScroll(queryKey);
+    window.addEventListener("scroll", note, { passive: true });
+    return () => window.removeEventListener("scroll", note);
+  }, [queryKey]);
+
+  // Fetch page 1 whenever the URL's filters or sort change. A list brought
+  // back from the last visit is left alone while it is fresh; after that it
+  // stays up while all of its pages are fetched again behind it.
   useEffect(() => {
     if (!authed) return;
+    const back = held.current?.key === key ? held.current : null;
+    if (back?.page.items.length && Date.now() - back.at < FEED_FRESH_MS) return;
     let cancelled = false;
     const asked = performance.now();
-    const q = new URLSearchParams(key.split("#")[0]);
+    const q = new URLSearchParams(queryOf(key));
     const f = filtersFromParams(q);
     const s = sortFromParams(q);
-    getFeed(f, 1, PAGE_SIZE, s)
+    getFeedPages(f, back?.page.page ?? 1, s)
       .then(async (page) => {
         if (cancelled) return;
-        setData({ key, page: { ...page, items: withEdits(page.items, asked) } });
+        const fresh = { ...page, items: withEdits(page.items, asked) };
+        setData((d) => ({ key, page: refreshed(d, key, fresh), at: Date.now() }));
         if (page.total === 0 && activeFilterKeys(f).length) {
           const list = await diagnoseEmpty(f, s);
           if (!cancelled) setRelaxed({ key, list });
@@ -129,9 +183,19 @@ function Dashboard() {
   const current = data?.key === key ? data.page : null;
   const error = failure?.key === key ? failure.message : null;
   const loading = !current && !error;
-  const items = current?.items ?? [];
-  const total = current?.total ?? 0;
-  const hasMore = current?.has_more ?? false;
+  // While a changed query loads, the old list stays where it is, dimmed.
+  // Placeholders are for a cold start, or a wait of over a second.
+  const [slowKey, setSlowKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSlowKey(key), SKELETON_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [loading, key]);
+  const stale = loading && slowKey !== key && data?.page.items.length ? data : null;
+  const listed = current ?? stale?.page ?? null;
+  const items = listed?.items ?? [];
+  const total = listed?.total ?? 0;
+  const hasMore = listed?.has_more ?? false;
   const relaxations = relaxed?.key === key ? relaxed.list : null;
 
   const patch = useCallback((id: string, fn: (p: Posting) => Posting) => {
@@ -149,7 +213,7 @@ function Dashboard() {
         if (!d || d.key !== key) return d;
         const seen = new Set(d.page.items.map((p) => p.id));
         const fresh = withEdits(res.items.filter((p) => !seen.has(p.id)), asked);
-        return { key, page: { ...res, items: [...d.page.items, ...fresh] } };
+        return { ...d, page: { ...res, items: [...d.page.items, ...fresh] } };
       });
     } catch (e) {
       setFailure({ key, message: e instanceof Error ? e.message : "Couldn't load more." });
@@ -168,8 +232,11 @@ function Dashboard() {
     shown.vertical === "business" ? "Business and finance matches" : shown.vertical === "tech" ? "Tech matches" : "Your matches";
   const showsBusiness = shown.vertical ? shown.vertical === "business" : !!verticals?.includes("business");
   const countLabel = `${total} posting${total === 1 ? "" : "s"}`;
-  const order = SORT_OPTIONS.find((o) => o.value === sort)?.phrase ?? "";
-  const summary = activeCount
+  // The sentence describes the list on screen, so while an old list is up it
+  // is still the old sentence, dimmed along with it.
+  const described = new URLSearchParams(stale ? queryOf(stale.key) : queryKey);
+  const order = SORT_OPTIONS.find((o) => o.value === sortFromParams(described))?.phrase ?? "";
+  const summary = activeFilterKeys(filtersFromParams(described)).length
     ? `${countLabel} match${total === 1 ? "es" : ""} your filters, ${order}`
     : `${countLabel}, ${order}`;
 
@@ -188,8 +255,8 @@ function Dashboard() {
           <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2.5">
             <div className="min-w-0">
               <h1 className="text-xl font-semibold tracking-tight">{heading}</h1>
-              <p className="tnum text-sm text-muted" data-testid="feed-total">
-                {offFeed ? "Not in your profile" : loading ? "Loading…" : summary}
+              <p className={`tnum text-sm text-muted ${stale ? "feed-stale" : ""}`} data-testid="feed-total">
+                {offFeed ? "Not in your profile" : listed ? summary : loading ? "Loading…" : ""}
               </p>
               <FreshnessLine />
             </div>
@@ -216,21 +283,21 @@ function Dashboard() {
 
           {offFeed ? (
             <OffFeed vertical={offFeed} />
-          ) : loading ? (
+          ) : loading && !stale ? (
             <CardSkeletons />
-          ) : !current ? null : items.length === 0 ? (
+          ) : !listed ? null : items.length === 0 ? (
             <EmptyState filters={filters} relaxations={relaxations} onRelax={setFilters} business={showsBusiness} />
           ) : (
-            <>
+            <div className={stale ? "feed-stale" : ""} aria-busy={!!stale}>
               <PostingList items={items} onPatch={patch} />
               {hasMore && (
                 <div className="mt-5 flex justify-center">
-                  <Button onClick={loadMore} busy={loadingMore} data-testid="load-more">
+                  <Button onClick={loadMore} busy={loadingMore || !!stale} data-testid="load-more">
                     {loadingMore ? "Loading…" : `Load more (${total - items.length} left)`}
                   </Button>
                 </div>
               )}
-            </>
+            </div>
           )}
         </section>
       </div>

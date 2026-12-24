@@ -11,7 +11,9 @@
 
 import { getToken, refreshSession, sessionEnded, tokenIsStale } from "./auth";
 import { AUTH_MODE } from "./config";
+import { WAITING_STATUSES } from "./labels";
 import { LIMITS } from "./limits";
+import { forgetFeeds, patchFeeds, setWaiting, staleWaiting } from "./sessionCache";
 import type {
   ApplicationDetail,
   ApplicationSummary,
@@ -226,6 +228,7 @@ export async function putProfile(
   input: ProfileInput
 ): Promise<ProfileAccepted & { retryAfter: number }> {
   const res = await send("PUT", "/profile", { body: input });
+  forgetFeeds(); // every score is about to change
   return { ...(res.body as ProfileAccepted), retryAfter: retryAfterOf(res.headers, 1) };
 }
 
@@ -392,6 +395,18 @@ export function getIngestStatus() {
   return json<IngestStatus>("GET", "/ingest/status", { authRedirect: false });
 }
 
+/** The first `pages` pages as one, for refreshing a list in place without
+ *  shortening it. The API serves up to 100 rows at a time, five pages. */
+export async function getFeedPages(f: Partial<FeedFilters>, pages: number, sort: FeedSort): Promise<Page<Posting>> {
+  const perCall = Math.min(pages, 5);
+  const calls = Math.ceil(pages / perCall);
+  const parts = await Promise.all(
+    Array.from({ length: calls }, (_, i) => getFeed(f, i + 1, perCall * PAGE_SIZE, sort))
+  );
+  const items = new Map(parts.flatMap((p) => p.items).map((p) => [p.id, p]));
+  return { ...parts[calls - 1], items: [...items.values()], page: calls * perCall };
+}
+
 export function getPosting(id: string) {
   return json<Posting>("GET", `/postings/${enc(id)}`);
 }
@@ -404,35 +419,48 @@ export function getSaved(page = 1, page_size = PAGE_SIZE) {
 
 export async function savePosting(id: string): Promise<void> {
   await send("POST", `/saved/${enc(id)}`);
+  patchFeeds(id, { saved: true });
 }
 
 export async function unsavePosting(id: string): Promise<void> {
   await send("DELETE", `/saved/${enc(id)}`);
+  patchFeeds(id, { saved: false });
 }
 
 // ---------- applications ----------
 
 export async function getApplications(): Promise<ApplicationSummary[]> {
-  return (await json<{ items: ApplicationSummary[] }>("GET", "/applications")).items;
+  const { items } = await json<{ items: ApplicationSummary[] }>("GET", "/applications");
+  setWaiting(items.filter((a) => WAITING_STATUSES.includes(a.status)).length);
+  return items;
 }
 
-export function createApplication(posting_id: string, applied_at?: string) {
-  return json<ApplicationDetail>("POST", "/applications", {
-    body: { posting_id, ...(applied_at ? { applied_at } : {}) },
-  });
+/** An application's status changed: the lists and the nav's count follow. */
+function applicationChanged(app: ApplicationDetail): ApplicationDetail {
+  patchFeeds(app.posting.id, { application: { id: app.id, status: app.status } });
+  staleWaiting();
+  return app;
+}
+
+export async function createApplication(posting_id: string, applied_at?: string) {
+  return applicationChanged(
+    await json<ApplicationDetail>("POST", "/applications", {
+      body: { posting_id, ...(applied_at ? { applied_at } : {}) },
+    })
+  );
 }
 
 export function getApplication(id: number | string) {
   return json<ApplicationDetail>("GET", `/applications/${enc(String(id))}`);
 }
 
-export function addEvent(
+export async function addEvent(
   id: number | string,
   ev: { kind: string; occurred_at?: string; note?: string }
 ) {
-  return json<ApplicationDetail>("POST", `/applications/${enc(String(id))}/events`, {
-    body: ev,
-  });
+  return applicationChanged(
+    await json<ApplicationDetail>("POST", `/applications/${enc(String(id))}/events`, { body: ev })
+  );
 }
 
 // ---------- admin: people ----------
