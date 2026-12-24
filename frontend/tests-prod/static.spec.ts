@@ -67,6 +67,11 @@ test.describe("the files", () => {
       "resumes/edit.html",
       "404.html",
       "icon.svg",
+      "apple-icon.png",
+      "manifest.webmanifest",
+      "icon-192.png",
+      "icon-512.png",
+      "icon-512-maskable.png",
     ]) {
       expect(statSync(path.join(OUT, file)).isFile(), file).toBe(true);
     }
