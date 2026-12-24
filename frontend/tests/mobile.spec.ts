@@ -85,3 +85,29 @@ test("dashboard, filter sheet, saved and applications fit at 375px", async ({ pa
   await expect(page.getByTestId("save-event")).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
+
+test("the filter sheet follows the thumb: a short drag springs back, a long one closes", async ({ page }) => {
+  await signInDemo(page);
+  const dialog = page.getByRole("dialog", { name: "Filters" });
+  const drag = async (by: number) => {
+    const box = (await page.getByTestId("sheet-handle").boundingBox())!;
+    const x = box.x + 60;
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x, y }] });
+    await send("touchStart", box.y + 10);
+    for (let i = 1; i <= 5; i++) await send("touchMove", box.y + 10 + (by * i) / 5);
+    await page.waitForTimeout(120); // held still, so this is not a flick
+    await send("touchEnd");
+  };
+  await page.getByTestId("open-filters").click();
+  await expect(dialog).toBeVisible();
+  const top = (await dialog.boundingBox())!.y;
+  await drag(40);
+  await expect.poll(async () => (await dialog.boundingBox())!.y).toBe(top);
+  await drag(400);
+  await expect(dialog).toBeHidden();
+  // and it opens again in its place
+  await page.getByTestId("open-filters").click();
+  await expect.poll(async () => (await dialog.boundingBox())!.y).toBe(top);
+});
