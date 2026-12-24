@@ -36,7 +36,7 @@ export function Button({
         }
         onClick?.(e);
       }}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-control font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-progress aria-disabled:opacity-60 ${sz} ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 press rounded-control font-medium disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-progress aria-disabled:opacity-60 ${sz} ${VARIANTS[variant]} ${className}`}
       {...rest}
     />
   );

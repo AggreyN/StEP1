@@ -56,7 +56,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
                 key={n.href}
                 href={n.href}
                 aria-current={active(n.href) ? "page" : undefined}
-                className={`rounded-chip px-3 py-1.5 text-sm ${
+                className={`press rounded-chip px-3 py-1.5 text-sm ${
                   active(n.href) ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"
                 }`}
               >
@@ -71,7 +71,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
               onClick={() => setChatOpen(!chatOpen)}
               aria-expanded={chatOpen}
               data-testid="chat-open"
-              className="inline-flex items-center gap-1.5 rounded-chip px-2 py-1.5 text-sm text-muted hover:text-fg"
+              className="inline-flex items-center gap-1.5 rounded-chip press px-2 py-1.5 text-sm text-muted hover:text-fg"
             >
               <ChatIcon />
               Ask
@@ -86,7 +86,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
                 clearSession();
                 router.replace("/login");
               }}
-              className="rounded-chip px-2 py-1.5 text-sm text-muted hover:text-fg"
+              className="rounded-chip press px-2 py-1.5 text-sm text-muted hover:text-fg"
             >
               Sign out
             </button>
@@ -108,7 +108,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
             key={n.href}
             href={n.href}
             aria-current={active(n.href) ? "page" : undefined}
-            className={`flex min-w-0 items-center justify-center px-0.5 text-[12px] ${
+            className={`press relative flex min-w-0 items-center justify-center px-0.5 text-[12px] ${
               active(n.href) ? "font-semibold text-fg shadow-[inset_0_2px_0_var(--accent)]" : "text-muted"
             }`}
           >
