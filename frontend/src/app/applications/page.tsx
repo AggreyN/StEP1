@@ -7,8 +7,10 @@ import { useRequireAuth } from "@/lib/auth";
 import { shortDate } from "@/lib/format";
 import { KIND_LABELS, kindLabel, statusTone } from "@/lib/labels";
 import { applicationHref } from "@/lib/routes";
+import { writePreview } from "@/lib/sessionCache";
 import type { ApplicationSummary } from "@/lib/types";
 import { AppShell } from "@/components/AppShell";
+import { PostingMorph } from "@/components/PostingMorph";
 import { StatusPill } from "@/components/StatusPill";
 import { CardSkeletons, ErrorNote } from "@/components/ui";
 
@@ -84,24 +86,30 @@ export default function ApplicationsPage() {
                     {group.length}
                   </span>
                 </h2>
+                {status === "ghosted" && (
+                  <p className="-mt-1 mb-2 text-sm text-muted">Closed after 30 days with no reply. Nothing you did.</p>
+                )}
                 <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
                   {group.map((a) => (
-                    <li key={a.id}>
-                      <Link
-                        href={applicationHref(a.id)}
-                        data-testid="application-row"
-                        className={`flex min-h-16 items-center gap-3 px-3.5 py-3 hover:bg-surface-2 sm:px-4`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className={`truncate text-[15px] font-medium ${quiet ? "text-muted" : ""}`}>{a.posting.title}</p>
-                          <p className="truncate text-sm text-muted">
-                            {a.posting.company.name} · applied {shortDate(a.applied_at)}
-                            {a.last_event_at && a.last_event_at !== a.applied_at && ` · updated ${shortDate(a.last_event_at)}`}
-                          </p>
-                        </div>
-                        <StatusPill status={a.status} />
-                      </Link>
-                    </li>
+                    <PostingMorph key={a.id} postingId={a.posting.id}>
+                      <li>
+                        <Link
+                          href={applicationHref(a.id)}
+                          onClick={() => writePreview(a.id, { posting: a.posting, status: a.status })}
+                          data-testid="application-row"
+                          className={`flex min-h-16 items-center gap-3 px-3.5 py-3 hover:bg-surface-2 active:bg-surface-2 sm:px-4`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className={`truncate text-[15px] font-medium ${quiet ? "text-muted" : ""}`}>{a.posting.title}</p>
+                            <p className="truncate text-sm text-muted">
+                              {a.posting.company.name} · applied {shortDate(a.applied_at)}
+                              {a.last_event_at && a.last_event_at !== a.applied_at && ` · updated ${shortDate(a.last_event_at)}`}
+                            </p>
+                          </div>
+                          <StatusPill status={a.status} />
+                        </Link>
+                      </li>
+                    </PostingMorph>
                   ))}
                 </ul>
               </section>

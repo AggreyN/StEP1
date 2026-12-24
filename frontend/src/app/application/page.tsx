@@ -14,14 +14,68 @@ import { ApiError, getApplication } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
 import { formatSalary, longDate } from "@/lib/format";
 import { kindLabel, statusTone } from "@/lib/labels";
-import type { ApplicationDetail } from "@/lib/types";
+import { tap } from "@/lib/haptics";
+import { readPreview } from "@/lib/sessionCache";
+import type { ApplicationDetail, Posting } from "@/lib/types";
 import { AppShell } from "@/components/AppShell";
 import { EventDialog } from "@/components/EventDialog";
+import { PostingMorph } from "@/components/PostingMorph";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import { StatusPill } from "@/components/StatusPill";
 import { Timeline } from "@/components/Timeline";
 import { ExternalIcon } from "@/components/icons";
 import { Button, ErrorNote, Spinner } from "@/components/ui";
+
+/** The card from the list, grown into this page's heading. */
+function Heading({
+  posting,
+  status,
+  appliedAt = null,
+  celebrate = false,
+}: {
+  posting: Posting;
+  status: string;
+  appliedAt?: string | null;
+  celebrate?: boolean;
+}) {
+  return (
+    <PostingMorph postingId={posting.id}>
+      <header className="rounded-card border border-line bg-surface p-4">
+        <div className="flex items-start gap-3">
+          <ScoreBadge score={posting.score} />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-semibold leading-snug tracking-tight">{posting.title}</h1>
+            <p className="text-sm text-muted">
+              <span className="font-medium text-fg">{posting.company.name}</span>
+              {posting.locations.length > 0 && ` · ${posting.locations.slice(0, 2).join(" · ")}`}
+              {posting.terms.length > 0 && ` · ${posting.terms[0]}`}
+              {formatSalary(posting.salary) && ` · ${formatSalary(posting.salary)}`}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+              <StatusPill status={status} className={celebrate ? "peak-in" : ""} />
+              {appliedAt && <span className="text-muted">Applied {longDate(appliedAt)}</span>}
+              <a
+                href={posting.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-muted underline-offset-2 hover:text-fg hover:underline"
+              >
+                Original posting <ExternalIcon />
+              </a>
+              <Link
+                href={`/tailor?posting=${encodeURIComponent(posting.id)}`}
+                data-testid="tailor-button"
+                className="font-medium text-accent-text underline underline-offset-2"
+              >
+                Tailor resume
+              </Link>
+            </div>
+          </div>
+        </div>
+      </header>
+    </PostingMorph>
+  );
+}
 
 function ApplicationDetail() {
   const authed = useRequireAuth();
@@ -29,6 +83,10 @@ function ApplicationDetail() {
 
   const [loaded, setLoaded] = useState<{ id: string; detail: ApplicationDetail } | null>(null);
   const [failure, setFailure] = useState<{ id: string; message: string; missing: boolean } | null>(null);
+  // What the list already knew, so the heading is there at once.
+  const [preview] = useState(() => ({ id, known: readPreview(id) }));
+  // The interview is the moment of the whole search. Set only by recording it here.
+  const [celebrate, setCelebrate] = useState<string | undefined>(undefined);
   const [dialogKind, setDialogKind] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const nextHeading = useRef<HTMLHeadingElement>(null);
@@ -82,6 +140,11 @@ function ApplicationDetail() {
           </h1>
           <ErrorNote>{error.message}</ErrorNote>
         </>
+      ) : !app && preview.known && preview.id === id ? (
+        <div className="space-y-4">
+          <Heading posting={preview.known.posting} status={preview.known.status} />
+          <Spinner label="Loading timeline" />
+        </div>
       ) : !app ? (
         <>
           <h1 className="mb-3 text-xl font-semibold tracking-tight">Application</h1>
@@ -89,43 +152,11 @@ function ApplicationDetail() {
         </>
       ) : (
         <div className="space-y-4">
-          <header className="rounded-card border border-line bg-surface p-4">
-            <div className="flex items-start gap-3">
-              <ScoreBadge score={app.posting.score} />
-              <div className="min-w-0 flex-1">
-                <h1 className="text-lg font-semibold leading-snug tracking-tight">{app.posting.title}</h1>
-                <p className="text-sm text-muted">
-                  <span className="font-medium text-fg">{app.posting.company.name}</span>
-                  {app.posting.locations.length > 0 && ` · ${app.posting.locations.slice(0, 2).join(" · ")}`}
-                  {app.posting.terms.length > 0 && ` · ${app.posting.terms[0]}`}
-                  {formatSalary(app.posting.salary) && ` · ${formatSalary(app.posting.salary)}`}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-                  <StatusPill status={app.status} />
-                  <span className="text-muted">Applied {longDate(app.applied_at)}</span>
-                  <a
-                    href={app.posting.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-muted underline-offset-2 hover:text-fg hover:underline"
-                  >
-                    Original posting <ExternalIcon />
-                  </a>
-                  <Link
-                    href={`/tailor?posting=${encodeURIComponent(app.posting.id)}`}
-                    data-testid="tailor-button"
-                    className="font-medium text-accent-text underline underline-offset-2"
-                  >
-                    Tailor resume
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </header>
+          <Heading posting={app.posting} status={app.status} appliedAt={app.applied_at} celebrate={!!celebrate} />
 
           <section className="rounded-card border border-line bg-surface p-4" aria-label="Timeline">
             <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-faint">Timeline</h2>
-            <Timeline events={app.events} status={app.status} />
+            <Timeline events={app.events} status={app.status} celebrate={celebrate} />
           </section>
 
           <section className="rounded-card border border-line bg-surface p-4" aria-label="Next steps">
@@ -169,6 +200,10 @@ function ApplicationDetail() {
               setAnnouncement(
                 dialogKind === "note" ? "Note added." : `Recorded. This application is now: ${kindLabel(detail.status)}.`
               );
+              tap();
+              if (dialogKind !== "note") {
+                setCelebrate(dialogKind === "interview_scheduled" ? detail.posting.company.name : undefined);
+              }
               setLoaded({ id, detail });
               setDialogKind(null);
               setRecorded((n) => n + 1);
