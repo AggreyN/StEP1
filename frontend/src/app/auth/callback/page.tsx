@@ -10,7 +10,7 @@ import { clearSession, setCognitoSession } from "@/lib/auth";
 import { PROBLEM_TEXT, SignInError, beginSignIn, finishSignIn, type SignInProblem } from "@/lib/cognito";
 import { AUTH_MODE } from "@/lib/config";
 import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/site";
-import { Wordmark } from "@/components/AppShell";
+import { Wordmark } from "@/components/Wordmark";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button, Spinner } from "@/components/ui";
 
