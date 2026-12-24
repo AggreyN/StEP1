@@ -39,6 +39,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Draw to the edges, under the home indicator. The bars, sheets and panels
+  // add env(safe-area-inset-*) themselves.
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f7f1e6" },
     { media: "(prefers-color-scheme: dark)", color: "#17110d" },
