@@ -7,7 +7,7 @@ import { clearNotice, peekNotice, setSession } from "@/lib/auth";
 import { PROBLEM_TEXT, SignInError, beginSignIn } from "@/lib/cognito";
 import { AUTH_MODE, REGISTRATION_OPEN } from "@/lib/config";
 import { LIMITS, tooLong } from "@/lib/limits";
-import { Wordmark } from "@/components/AppShell";
+import { Wordmark } from "@/components/Wordmark";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button, ErrorNote } from "@/components/ui";
 

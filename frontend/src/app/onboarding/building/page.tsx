@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, getFeedStatus } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
 import type { FeedStatus } from "@/lib/types";
-import { Wordmark } from "@/components/AppShell";
+import { Wordmark } from "@/components/Wordmark";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ErrorNote, ProgressBar } from "@/components/ui";
 

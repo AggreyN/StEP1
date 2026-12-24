@@ -2,7 +2,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { legacyTarget } from "@/lib/routes";
-import { Wordmark } from "./AppShell";
+import { Wordmark } from "./Wordmark";
 import { SiteFooter } from "./SiteFooter";
 import { Spinner } from "./ui";
 

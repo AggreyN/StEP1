@@ -9,6 +9,7 @@ import { ChatPanel, setChatOpen, useChatOpen } from "./ChatPanel";
 import { ChatIcon } from "./icons";
 import { SiteFooter } from "./SiteFooter";
 import { ThemeToggle } from "./ThemeToggle";
+import { Wordmark } from "./Wordmark";
 
 const NAV = [
   { href: "/", label: "Matches" },
@@ -20,14 +21,6 @@ const NAV = [
 
 /** Pages that belong to a tab without living under its address. */
 const ALSO = { "/resumes": ["/resume", "/tailor"], "/applications": ["/application"] } as Record<string, string[]>;
-
-export function Wordmark() {
-  return (
-    <span className="text-[17px] font-semibold tracking-tight">
-      St<span className="text-accent">EP</span>1
-    </span>
-  );
-}
 
 export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const path = usePathname();
