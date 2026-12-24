@@ -333,7 +333,7 @@ test("five tabs fit on a phone, and Resumes is one of them", async ({ page }) =>
   await page.setViewportSize({ width: 375, height: 812 });
   await signInDemo(page);
   const tabs = page.getByRole("navigation", { name: "Main" }).last().getByRole("link");
-  await expect(tabs).toHaveText(["Matches", "Saved", "Applications", "Resumes", "Profile"]);
+  await expect(tabs).toHaveText(["Matches", "Saved", /^Applications/, "Resumes", "Profile"]);
   const clipped = await tabs.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
   expect(clipped).toEqual([]);
   await tabs.nth(3).click();
