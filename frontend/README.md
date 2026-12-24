@@ -97,7 +97,8 @@ What the suites cover:
 | `resumes` | base resume, tailoring for a posting and for pasted text, saving, downloads, rename, delete, 409, 429, 503, keyboard, axe |
 | `a11y` | axe on every screen and dialog, light and dark, desktop and 375px |
 | `keyboard` | ranking interests, and save, apply, advance, with the keyboard alone |
-| `mobile` | no horizontal scroll at 375px |
+| `mobile` | no horizontal scroll at 375px, dragging the filter sheet closed |
+| `feel` | Back keeps the list and its place, no placeholder flash on a filter change, the save star, "Did you apply?", the interview moment, card-to-page transition |
 | `source` | no raw HTML, no inline styles, no mock imports in screens, palette contrast, headers in sync, no domain named |
 | `tests-prod/static` | the exported site: every deep link, reloads, old links, the 404, fonts, favicon, headers, the policy, the whole journey |
 | `tests-prod/cognito` | Cognito sign-in against a stand-in: the happy path, PKCE, state, every error, renewal, sign-out, deletion, axe |

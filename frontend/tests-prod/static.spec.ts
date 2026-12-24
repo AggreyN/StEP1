@@ -473,3 +473,34 @@ test("tailoring works from the exported site: base, tailor, save, reopen, downlo
   await page.getByTestId("download-pdf").click();
   expect((await download).suggestedFilename()).toMatch(/^Jordan_Ellis_.+\.pdf$/);
 });
+
+test("installable, and a card becomes its page under the real policy", async ({ page }) => {
+  const problems = watch(page);
+  await signInDemo(page);
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!;
+    return (await fetch(link.href)).json();
+  });
+  expect(manifest.display).toBe("standalone");
+  for (const icon of manifest.icons) expect((await page.request.get(icon.src)).status(), icon.src).toBe(200);
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
+
+  await page.goto("/applications");
+  const row = page.getByTestId("application-row").first();
+  await expect(row).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as unknown as { __morphed: boolean };
+    const look = () => {
+      w.__morphed ||= document
+        .getAnimations()
+        .some((a) => /view-transition-group\((?!root|site-)/.test((a.effect as KeyframeEffect)?.pseudoElement ?? ""));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await row.click();
+  await expect(page.getByTestId("timeline")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __morphed: boolean }).__morphed)).toBe(true);
+  expect(problems).toEqual([]);
+});
