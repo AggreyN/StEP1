@@ -194,9 +194,15 @@ SES_SENDER = os.getenv("SES_SENDER", "").strip()
 # see production_problems().
 DIGEST_UNSUBSCRIBE_SECRET = get_secret("DIGEST_UNSUBSCRIBE_SECRET", "")
 DIGEST_UNSUBSCRIBE_SECRET_MIN_LENGTH = 32
-# 168h = 7 days. Checked the same way ingest is: off the ledger, not a timer,
-# so a task that was down for a day does not skip anyone's week.
-DIGEST_INTERVAL_HOURS = float(os.getenv("DIGEST_INTERVAL_HOURS", "168"))
+# When the week's digest goes out: Sunday at 18:00 where the readers are.
+# Weekdays count from Monday = 0. Checked the same way ingest is: off the
+# ledger, not a timer.
+DIGEST_WEEKDAY = int(os.getenv("DIGEST_WEEKDAY", "6"))
+DIGEST_HOUR = int(os.getenv("DIGEST_HOUR", "18"))
+DIGEST_TIMEZONE = os.getenv("DIGEST_TIMEZONE", "America/New_York")
+# How long after that moment it may still be sent. A task that was down on
+# Sunday evening catches up; nobody gets a "Sunday" email on a Thursday.
+DIGEST_CATCH_UP_HOURS = float(os.getenv("DIGEST_CATCH_UP_HOURS", "24"))
 DIGEST_CHECK_MINUTES = float(os.getenv("DIGEST_CHECK_MINUTES", "60"))
 # How many unapplied matches to suggest in one email.
 DIGEST_SUGGESTIONS = int(os.getenv("DIGEST_SUGGESTIONS", "3"))
