@@ -66,7 +66,6 @@ def unsubscribe_digest(token: str, db: Session = Depends(get_db)):
         profile.weekly_digest_opt_in = False
         db.commit()
     message = (
-        "You're unsubscribed from the weekly email. "
-        "You can turn it back on any time from your account."
+        "You're unsubscribed from StEP1 email. You can turn it back on any time from your account."
     )
     return Response(_PAGE.format(message=message), media_type="text/html")

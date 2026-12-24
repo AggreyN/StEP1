@@ -1,4 +1,5 @@
-"""Renders the weekly digest email: counts, suggestions, a real quote.
+"""Renders the two emails: the weekly digest (counts, suggestions, a real
+quote) and the ghost notice (services/ghost_notice.py).
 
 Colors and type are the site's own (frontend/src/app/globals.css), as literal
 hex values — email clients do not read CSS custom properties, and most strip
@@ -216,6 +217,77 @@ def build_text(
         f"You turned on email from StEP1. Unsubscribe: {unsubscribe_url}",
     ]
     return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# The ghost notice
+# --------------------------------------------------------------------------- #
+
+_LATE_REPLY = "If one of them does write back, you can still record it on its timeline."
+
+
+def ghost_subject(applications: list[tuple[str, str]], days: int) -> str:
+    if len(applications) == 1:
+        # A company name comes from a public list: keep it to one header line.
+        company = " ".join(applications[0][1].split())
+        return f"{company}: closed after {days} days with no reply"
+    return f"{len(applications)} applications closed after {days} days with no reply"
+
+
+def _ghost_intro(days: int) -> str:
+    return f"No response after {days} days. Logged automatically. Nothing you did."
+
+
+def build_ghost_html(
+    *,
+    display_name: str | None,
+    applications: list[tuple[str, str]],  # (title, company)
+    days: int,
+    site_url: str,
+    unsubscribe_url: str,
+) -> str:
+    cell = f"padding:10px 0;border-bottom:1px solid {BORDER};"
+    rows = "".join(
+        f'<tr><td style="{cell}"><div style="{_BODY}font-weight:600;">{_esc(title)}</div>'
+        f'<div style="{_LABEL}margin-top:2px;">{_esc(company)}</div></td></tr>\n'
+        for title, company in applications
+    )
+    return _page(
+        greeting=f"Hi {_esc(display_name)}," if display_name else "Hi,",
+        intro=_ghost_intro(days),
+        rows=f"""<tr><td style="padding:14px 28px 0 28px;">
+            <table width="100%" cellpadding="0" cellspacing="0">{rows}</table>
+            <p style="{_MUTED_BODY}margin:14px 0 0 0;">{_LATE_REPLY}</p>
+          </td></tr>""",
+        link=f"{site_url}/applications",
+        link_label="See your applications",
+        unsubscribe_url=unsubscribe_url,
+    )
+
+
+def build_ghost_text(
+    *,
+    display_name: str | None,
+    applications: list[tuple[str, str]],
+    days: int,
+    site_url: str,
+    unsubscribe_url: str,
+) -> str:
+    return "\n".join(
+        [
+            f"Hi {display_name}," if display_name else "Hi,",
+            "",
+            _ghost_intro(days),
+            "",
+            *(f"- {title} at {company}" for title, company in applications),
+            "",
+            _LATE_REPLY,
+            "",
+            f"See your applications: {site_url}/applications",
+            "",
+            f"You turned on email from StEP1. Unsubscribe: {unsubscribe_url}",
+        ]
+    )
 
 
 def unsubscribe_url(token: str) -> str:

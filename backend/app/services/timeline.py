@@ -189,8 +189,13 @@ def record_user_event(
 
 
 def ghost_stale_applications(db: Session, now: datetime | None = None) -> int:
+    """close_silent_applications, for callers that only want the count."""
+    return len(close_silent_applications(db, now))
+
+
+def close_silent_applications(db: Session, now: datetime | None = None) -> list[Application]:
     """§6's nightly rule: applied|acknowledged and silent for GHOST_AFTER_DAYS
-    -> a source='system' 'ghosted' event. Returns how many were ghosted.
+    -> a source='system' 'ghosted' event. Returns the ones it ghosted.
 
     "Silent" means no status event since; the student's own notes don't count
     as the company replying.
@@ -214,4 +219,4 @@ def ghost_stale_applications(db: Session, now: datetime | None = None) -> int:
     for application in stale:
         _append(db, application, kind="ghosted", occurred_at=now, note=None, source="system")
     db.commit()
-    return len(stale)
+    return list(stale)

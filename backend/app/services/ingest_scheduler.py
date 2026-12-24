@@ -51,7 +51,7 @@ from sqlalchemy.orm import Session
 from app import config
 from app.database import SessionLocal
 from app.models import IngestRun, JobRun
-from app.services import timeline
+from app.services import ghost_notice
 from app.sources import backfill, base
 from app.sources.backfill import RunResult
 from app.sources.base import Source
@@ -202,7 +202,7 @@ JOBS: dict[str, Job] = {
         Job(
             "ghost",
             timedelta(hours=config.GHOST_INTERVAL_HOURS),
-            timeline.ghost_stale_applications,
+            ghost_notice.ghost_and_notify,
         ),
         # The privacy policy promises this one.
         Job(
