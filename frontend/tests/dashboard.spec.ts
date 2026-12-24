@@ -257,9 +257,17 @@ test("save is optimistic and rolls back when the API fails", async ({ page }) =>
   const toggle = page.locator(`[data-posting-id="${id}"]`).getByTestId("save-toggle");
 
   await page.evaluate(() => localStorage.setItem("step1.mock.fail", "POST /saved"));
+  // Recorded as it changes: the star is only "saved" until the API answers,
+  // 300 ms, and a sample can fall after that.
+  await toggle.evaluate((el) => {
+    const seen: (string | null)[] = [];
+    (window as unknown as { __pressed: typeof seen }).__pressed = seen;
+    new MutationObserver(() => seen.push(el.getAttribute("aria-pressed"))).observe(el, { attributeFilter: ["aria-pressed"] });
+  });
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true"); // flips immediately
   await expect(errorNote(page)).toContainText("The server had a problem");
+  // flips immediately, then rolls back
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __pressed: string[] }).__pressed)).toEqual(["true", "false"]);
   await expect(toggle).toHaveAttribute("aria-pressed", "false"); // rolled back
 
   await toggle.click(); // and works once the API recovers
