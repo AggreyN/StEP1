@@ -140,8 +140,41 @@ body {
   color: var(--text);
 }
 
+html {
+  /* iOS paints a grey box over anything tapped. .press below answers instead. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+label,
+summary,
+[role="button"] {
+  touch-action: manipulation; /* no wait for a second tap */
+}
+
 body {
   font-family: var(--font-ui);
+}
+
+/* Pressed: every control answers the finger at once, before any work starts. */
+.press {
+  transition:
+    scale 100ms ease-out,
+    opacity 100ms ease-out,
+    color 100ms ease-out,
+    background-color 100ms ease-out;
+}
+.press:active:not(:disabled, [aria-disabled="true"]) {
+  scale: 0.97;
+  opacity: 0.9;
+}
+/* A card is much larger than a button, so it moves by less. */
+.press-card {
+  transition: scale 100ms ease-out;
+}
+.press-card:has([data-opens-card]:active) {
+  scale: 0.99;
 }
 
 ::placeholder {
@@ -163,7 +196,7 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
-/* Motion is already sparse (a spinner, a progress bar, loading placeholders).
+/* Motion is already sparse (press states, a spinner, loading placeholders).
    People who ask for less get none. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -173,5 +206,9 @@ dialog::backdrop {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .press:active,
+  .press-card:has([data-opens-card]:active) {
+    scale: none !important;
   }
 }
