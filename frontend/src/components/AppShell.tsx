@@ -69,7 +69,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
 
   return (
     <div className="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] sm:pb-0">
-      <header className="sticky top-0 z-20 border-b border-line bg-surface/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <header className="site-header sticky top-0 z-20 border-b border-line bg-surface/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         {/* Inside the banner landmark, so it is never content outside a landmark. */}
         <a
           href="#content"
@@ -135,7 +135,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
       <nav
         aria-label="Main"
         // The bar grows by the home indicator's height; the labels keep their 3.5rem.
-        className="fixed inset-x-0 bottom-0 z-20 grid h-[calc(3.5rem+env(safe-area-inset-bottom))] grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
+        className="site-tabs fixed inset-x-0 bottom-0 z-20 grid h-[calc(3.5rem+env(safe-area-inset-bottom))] grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         {NAV.map((n) => (
           <Link
