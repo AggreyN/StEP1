@@ -4,7 +4,9 @@ task that sends it.
 Same shape as services/ingest_scheduler.py, for the same reasons: a
 background task started from the FastAPI lifespan checks the ledger — here,
 profiles.weekly_digest_sent_at — rather than a timer, so a task that was
-down for a day does not skip anyone's week, and a restart costs nothing.
+down on Sunday evening catches up on Monday, and a restart costs nothing.
+Sunday evening because that is when students plan the week's applications,
+and because a week of new postings is worth opening an email for.
 One difference from ingest: a failure sending to one person must not stop
 the others, so each send gets its own try/except and its own commit, not a
 single all-or-nothing batch.
@@ -17,15 +19,17 @@ import logging
 import threading
 import time
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app import config
 from app.database import SessionLocal
 from app.models import Application, MatchScore, Posting, Profile, SavedPosting, User
-from app.services import digest_email, ses_email
+from app.services import digest_email, feed_state, postings, ses_email
 from app.services.quotes import quote_of_the_week
+from app.services.timeline import GHOSTABLE
 
 log = logging.getLogger(__name__)
 
@@ -37,19 +41,32 @@ _in_flight = threading.Event()
 _LOCK_NAMESPACE = 5172
 
 
-def interval() -> timedelta:
-    return timedelta(hours=config.DIGEST_INTERVAL_HOURS)
+WEEK = timedelta(days=7)
+
+
+def latest_slot(now: datetime) -> datetime:
+    """The most recent sending time (Sunday 18:00 local) at or before `now`."""
+    local = now.astimezone(ZoneInfo(config.DIGEST_TIMEZONE))
+    slot = (local - timedelta(days=(local.weekday() - config.DIGEST_WEEKDAY) % 7)).replace(
+        hour=config.DIGEST_HOUR, minute=0, second=0, microsecond=0
+    )
+    if slot > local:
+        slot -= WEEK
+    return slot.astimezone(UTC)
 
 
 def due_profiles(db: Session, now: datetime | None = None) -> list[int]:
-    """user_ids opted in, with no digest sent inside the interval."""
+    """user_ids opted in and not yet sent this week's digest. Empty outside
+    the catch-up window after the sending time."""
     now = now or datetime.now(UTC)
-    cutoff = now - interval()
+    slot = latest_slot(now)
+    if now - slot > timedelta(hours=config.DIGEST_CATCH_UP_HOURS):
+        return []
     rows = db.execute(
         select(Profile.user_id).where(
             Profile.weekly_digest_opt_in.is_(True),
             Profile.onboarded_at.is_not(None),
-            (Profile.weekly_digest_sent_at.is_(None)) | (Profile.weekly_digest_sent_at < cutoff),
+            (Profile.weekly_digest_sent_at.is_(None)) | (Profile.weekly_digest_sent_at < slot),
         )
     )
     return [r[0] for r in rows]
@@ -67,6 +84,26 @@ def _weekly_counts(db: Session, user_id: int, since: datetime) -> tuple[int, int
         )
     ).fetchall()
     return len(applied), len(saved)
+
+
+def _new_matches(db: Session, profile: Profile, since: datetime) -> int:
+    """Postings first listed since then that this person's feed shows. The
+    feed's own conditions, so the number is one the site agrees with."""
+    return db.scalar(
+        select(func.count())
+        .select_from(Posting)
+        .join(MatchScore, MatchScore.posting_id == Posting.id)
+        .where(*postings.feed_conditions(profile), Posting.first_seen_at >= since)
+    )
+
+
+def _waiting(db: Session, user_id: int) -> int:
+    """Applications the company has not answered yet."""
+    return db.scalar(
+        select(func.count()).where(
+            Application.user_id == user_id, Application.status.in_(GHOSTABLE)
+        )
+    )
 
 
 def _suggestions(db: Session, user_id: int, limit: int) -> list[tuple[str, str, str, str]]:
@@ -101,7 +138,10 @@ def send_one(db: Session, user_id: int, *, now: datetime) -> bool:
     if user is None or profile is None:
         return False
 
-    since = now - interval()
+    since = now - WEEK
+    feed_state.ensure_current(db, profile)  # postings listed this week need scores to count
+    new_matches = _new_matches(db, profile, since)
+    waiting = _waiting(db, user_id)
     applied, saved = _weekly_counts(db, user_id, since)
     suggestions = _suggestions(db, user_id, config.DIGEST_SUGGESTIONS)
     quote = quote_of_the_week(now.date())
@@ -110,9 +150,11 @@ def send_one(db: Session, user_id: int, *, now: datetime) -> bool:
 
     sent = ses_email.send(
         to=user.email,
-        subject=digest_email.subject(applied, saved),
+        subject=digest_email.subject(new_matches, waiting),
         html=digest_email.build_html(
             display_name=user.display_name,
+            new_matches=new_matches,
+            waiting=waiting,
             applied=applied,
             saved=saved,
             suggestions=suggestions,
@@ -122,6 +164,8 @@ def send_one(db: Session, user_id: int, *, now: datetime) -> bool:
         ),
         text=digest_email.build_text(
             display_name=user.display_name,
+            new_matches=new_matches,
+            waiting=waiting,
             applied=applied,
             saved=saved,
             suggestions=suggestions,
@@ -207,7 +251,9 @@ def start() -> asyncio.Task | None:
     log.info(
         "weekly digest is on",
         extra={
-            "interval_hours": config.DIGEST_INTERVAL_HOURS,
+            "weekday": config.DIGEST_WEEKDAY,
+            "hour": config.DIGEST_HOUR,
+            "timezone": config.DIGEST_TIMEZONE,
             "check_minutes": config.DIGEST_CHECK_MINUTES,
         },
     )

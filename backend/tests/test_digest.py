@@ -12,6 +12,9 @@ from tests.conftest import make_row, onboard, register, seed
 
 SENDER = "digest@step1careers.example"
 
+# A Sunday, 18:30 in New York (EST, UTC-5).
+SUNDAY = datetime(2026, 12, 20, 23, 30, tzinfo=UTC)
+
 
 def _signed_up(client, db, *, opt_in: bool = True, email: str = "ada@umd.edu") -> int:
     """A fully onboarded user, opted into the digest. Returns the user id."""
@@ -35,27 +38,43 @@ def _posting_id(db, title: str) -> int:
 
 def test_not_opted_in_is_never_due(client, db):
     _signed_up(client, db, opt_in=False)
-    assert digest.due_profiles(db) == []
+    assert digest.due_profiles(db, SUNDAY) == []
 
 
 def test_opted_in_and_never_sent_is_due(client, db):
     user_id = _signed_up(client, db)
-    assert digest.due_profiles(db) == [user_id]
+    assert digest.due_profiles(db, SUNDAY) == [user_id]
 
 
-def test_not_due_again_inside_the_interval(client, db):
+def test_not_due_again_the_same_week(client, db):
     user_id = _signed_up(client, db)
-    db.get(Profile, user_id).weekly_digest_sent_at = datetime.now(UTC)
+    db.get(Profile, user_id).weekly_digest_sent_at = SUNDAY
     db.commit()
-    assert digest.due_profiles(db) == []
+    assert digest.due_profiles(db, SUNDAY) == []
 
 
-def test_due_again_once_the_interval_has_passed(client, db):
+def test_due_again_the_next_sunday(client, db):
     user_id = _signed_up(client, db)
-    stale = datetime.now(UTC) - timedelta(hours=config.DIGEST_INTERVAL_HOURS + 1)
-    db.get(Profile, user_id).weekly_digest_sent_at = stale
+    # Last week's went out late, inside the catch-up window: still due.
+    db.get(Profile, user_id).weekly_digest_sent_at = SUNDAY - timedelta(days=6, hours=6)
     db.commit()
-    assert digest.due_profiles(db) == [user_id]
+    assert digest.due_profiles(db, SUNDAY) == [user_id]
+
+
+def test_the_slot_is_sunday_evening_in_new_york_summer_and_winter():
+    # 18:00 EST is 23:00 UTC; 18:00 EDT is 22:00 UTC.
+    assert digest.latest_slot(SUNDAY) == datetime(2026, 12, 20, 23, 0, tzinfo=UTC)
+    summer = datetime(2026, 7, 8, 12, 0, tzinfo=UTC)
+    assert digest.latest_slot(summer) == datetime(2026, 7, 5, 22, 0, tzinfo=UTC)
+    # Sunday afternoon: the slot is still last week's.
+    early = SUNDAY - timedelta(hours=3)
+    assert digest.latest_slot(early) == datetime(2026, 12, 13, 23, 0, tzinfo=UTC)
+
+
+def test_sent_late_on_monday_but_never_midweek(client, db):
+    user_id = _signed_up(client, db)
+    assert digest.due_profiles(db, SUNDAY + timedelta(hours=20)) == [user_id]
+    assert digest.due_profiles(db, SUNDAY + timedelta(days=3)) == []
 
 
 def test_not_onboarded_is_never_due(client, db):
@@ -63,7 +82,7 @@ def test_not_onboarded_is_never_due(client, db):
     user_id = client.get("/me", headers=headers).json()["id"]
     db.add(Profile(user_id=user_id, weekly_digest_opt_in=True))
     db.commit()
-    assert digest.due_profiles(db) == []
+    assert digest.due_profiles(db, SUNDAY) == []
 
 
 # --------------------------------------------------------------------------- #
@@ -95,9 +114,28 @@ def test_counts_only_this_weeks_activity(client, db):
         ]
     )
     db.commit()
-    since = now - timedelta(hours=config.DIGEST_INTERVAL_HOURS)
+    since = now - digest.WEEK
     applied, saved = digest._weekly_counts(db, user_id, since)
     assert (applied, saved) == (1, 1)
+
+
+def test_the_email_says_what_is_new_and_what_is_waiting(client, db, monkeypatch):
+    seed([make_row(k, f"Software Engineer Intern {k}", "Acme") for k in "abc"])
+    user_id = _signed_up(client, db)
+    now = datetime.now(UTC)
+    # b was listed before this week.
+    db.get(Posting, _posting_id(db, "Software Engineer Intern b")).first_seen_at = now - timedelta(
+        days=20
+    )
+    a = _posting_id(db, "Software Engineer Intern a")
+    db.add(Application(user_id=user_id, posting_id=a, status="acknowledged", applied_at=now))
+    db.commit()
+    mail = {}
+    monkeypatch.setattr(ses_email, "send", lambda **kw: mail.update(kw) or True)
+    assert digest.send_one(db, user_id, now=now)
+    assert mail["subject"] == "Your week on StEP1: 2 new matches, 1 waiting on a reply"
+    assert "New matches this week: 2" in mail["text"]
+    assert "Waiting on a reply: 1" in mail["text"]
 
 
 def test_suggestions_exclude_applied_and_saved(client, db):
@@ -162,8 +200,8 @@ def test_send_due_sends_to_everyone_due_and_only_once(client, db, monkeypatch):
     monkeypatch.setattr(config, "SES_SENDER", SENDER)
 
     _signed_up(client, db)
-    assert digest.send_due() == 1
-    assert digest.send_due() == 0  # already sent; not due again inside the interval
+    assert digest.send_due(SUNDAY) == 1
+    assert digest.send_due(SUNDAY) == 0  # already sent; not due again inside the interval
     assert len(sent_to) == 1
 
 
@@ -183,7 +221,7 @@ def test_one_failure_does_not_stop_the_rest(client, db, monkeypatch):
         return True
 
     monkeypatch.setattr(digest, "send_one", fake_send_one)
-    digest.send_due()
+    digest.send_due(SUNDAY)
     assert set(calls) == {first, second}
     db.expire_all()
     assert db.get(Profile, second).weekly_digest_sent_at is not None

@@ -33,10 +33,17 @@ _BODY = f"font-family:{SANS};font-size:14px;color:{TEXT};"
 _MUTED_BODY = f"font-family:{SANS};font-size:14px;color:{MUTED};"
 
 
-def subject(applied: int, saved: int) -> str:
-    if applied == 0 and saved == 0:
-        return "Your week on StEP1, and a few internships to look at"
-    return f"Your week on StEP1: {applied} applied, {saved} saved"
+def _count(n: int, one: str, many: str) -> str:
+    return f"{n:,} {one if n == 1 else many}"
+
+
+def subject(new_matches: int, waiting: int) -> str:
+    parts = []
+    if new_matches:
+        parts.append(_count(new_matches, "new match", "new matches"))
+    if waiting:
+        parts.append(f"{waiting:,} waiting on a reply")
+    return "Your week on StEP1" + (": " + ", ".join(parts) if parts else "")
 
 
 def _esc(s: str) -> str:
@@ -75,6 +82,8 @@ def _suggestion_row(title: str, company: str, location: str, url: str) -> str:
 def build_html(
     *,
     display_name: str | None,
+    new_matches: int,
+    waiting: int,
     applied: int,
     saved: int,
     suggestions: list[tuple[str, str, str, str]],  # (title, company, location, url)
@@ -103,6 +112,37 @@ def build_html(
     quote_box += "border-radius:4px;padding:14px 16px;"
     quote_text = f"font-family:{SERIF};font-style:italic;font-size:14px;color:{TEXT};"
     quote_attr = f"font-family:{SANS};font-size:12px;color:{MUTED};margin-top:6px;"
+    return _page(
+        greeting=greeting,
+        intro="Here is your week.",
+        rows=f"""<tr><td style="padding:18px 28px 0 28px;">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr>
+              {_stat(new_matches, "new matches this week")}
+              {_stat(waiting, "waiting on a reply")}
+            </tr><tr><td colspan="2" style="height:12px;"></td></tr><tr>
+              {_stat(applied, "applied this week")}
+              {_stat(saved, "saved this week")}
+            </tr></table>
+          </td></tr>
+          <tr><td style="padding:0 28px;">
+            <table width="100%" cellpadding="0" cellspacing="0">{suggestions_block}</table>
+          </td></tr>
+          <tr><td style="padding:22px 28px 0 28px;">
+            <div style="{quote_box}">
+              <div style="{quote_text}">&ldquo;{_esc(quote.text)}&rdquo;</div>
+              <div style="{quote_attr}">{_esc(quote.author)}</div>
+            </div>
+          </td></tr>""",
+        link=site_url,
+        link_label="Open StEP1",
+        unsubscribe_url=unsubscribe_url,
+    )
+
+
+def _page(
+    *, greeting: str, intro: str, rows: str, link: str, link_label: str, unsubscribe_url: str
+) -> str:
+    """The card both emails share. `rows` and `greeting` are already escaped."""
     cta = f"display:inline-block;font-family:{SANS};font-size:14px;font-weight:600;"
     cta += f"color:#ffffff;background:{ACCENT};border-radius:4px;"
     cta += "padding:10px 18px;text-decoration:none;"
@@ -120,30 +160,16 @@ def build_html(
               St<span style="color:{ACCENT};">EP</span>1
             </div>
             <p style="{_BODY}margin:18px 0 0 0;">{greeting}</p>
-            <p style="{_MUTED_BODY}margin:4px 0 0 0;">Here is your week.</p>
+            <p style="{_MUTED_BODY}margin:4px 0 0 0;">{_esc(intro)}</p>
           </td></tr>
-          <tr><td style="padding:18px 28px 0 28px;">
-            <table width="100%" cellpadding="0" cellspacing="0"><tr>
-              {_stat(applied, "applied this week")}
-              {_stat(saved, "saved this week")}
-            </tr></table>
-          </td></tr>
-          <tr><td style="padding:0 28px;">
-            <table width="100%" cellpadding="0" cellspacing="0">{suggestions_block}</table>
-          </td></tr>
-          <tr><td style="padding:22px 28px 0 28px;">
-            <div style="{quote_box}">
-              <div style="{quote_text}">&ldquo;{_esc(quote.text)}&rdquo;</div>
-              <div style="{quote_attr}">{_esc(quote.author)}</div>
-            </div>
-          </td></tr>
+          {rows}
           <tr><td style="padding:22px 28px 26px 28px;">
-            <a href="{_esc(site_url)}" style="{cta}">Open StEP1</a>
+            <a href="{_esc(link)}" style="{cta}">{_esc(link_label)}</a>
           </td></tr>
         </table>
         <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;">
           <tr><td style="padding:14px 10px;text-align:center;">
-            <span style="{_LABEL}">You opted into this weekly email. </span>
+            <span style="{_LABEL}">You turned on email from StEP1. </span>
             <a href="{_esc(unsubscribe_url)}" style="{_LABEL}text-decoration:underline;">
               Unsubscribe</a>
           </td></tr>
@@ -157,6 +183,8 @@ def build_html(
 def build_text(
     *,
     display_name: str | None,
+    new_matches: int,
+    waiting: int,
     applied: int,
     saved: int,
     suggestions: list[tuple[str, str, str, str]],
@@ -170,6 +198,8 @@ def build_text(
         "",
         "Here is your week on StEP1.",
         "",
+        f"New matches this week: {new_matches}",
+        f"Waiting on a reply: {waiting}",
         f"Applied this week: {applied}",
         f"Saved this week: {saved}",
     ]
@@ -183,7 +213,7 @@ def build_text(
         "",
         f"Open StEP1: {site_url}",
         "",
-        f"You opted into this weekly email. Unsubscribe: {unsubscribe_url}",
+        f"You turned on email from StEP1. Unsubscribe: {unsubscribe_url}",
     ]
     return "\n".join(lines)
 
