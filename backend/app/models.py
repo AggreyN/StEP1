@@ -215,12 +215,25 @@ class Company(Base):
             postgresql_using="gin",
             postgresql_ops={"normalized_name": "gin_trgm_ops"},
         ),
+        CheckConstraint(
+            "tier IS NULL OR tier IN ('mega', 'large', 'mid', 'small')", name="ck_companies_tier"
+        ),
+        Index("ix_companies_enriched_at", "enriched_at"),
+        Index("ix_companies_employee_count", "employee_count"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(300))
     normalized_name: Mapped[str] = mapped_column(String(300), unique=True)
     url: Mapped[str | None] = mapped_column(Text)
+    # Filled nightly by services/company_tiers.py. tier follows from
+    # employee_count; NULL means no size on record.
+    employee_count: Mapped[int | None] = mapped_column(Integer)
+    tier: Mapped[str | None] = mapped_column(String(16))
+    industry: Mapped[str | None] = mapped_column(String(120))
+    wikidata_id: Mapped[str | None] = mapped_column(String(16))
+    # When the job last settled this row, whether or not it found a size.
+    enriched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Posting(Base):
