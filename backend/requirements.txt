@@ -39,7 +39,7 @@ tzdata                      # time zones for the digest's Sunday evening; the sl
                             # image has no system copy
 
 # --- HTTP (source fetches, Cognito JWKS) ---
-requests>=2.31
+requests>=2.34.2
 
 # --- Resume parsing ---
 PyMuPDF>=1.24.3             # imported as `pymupdf` (the name 1.24.3 introduced)
