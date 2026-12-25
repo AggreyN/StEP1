@@ -180,6 +180,17 @@ function Dashboard() {
     };
   }, [authed, key, router]);
 
+  // The feed's theme (globals.css), for as long as that feed is on screen.
+  // Before paint, so a link straight to a feed doesn't flash the other colours.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (shown.vertical) root.dataset.vertical = shown.vertical;
+    else delete root.dataset.vertical;
+    return () => {
+      delete root.dataset.vertical;
+    };
+  }, [shown.vertical]);
+
   const current = data?.key === key ? data.page : null;
   const error = failure?.key === key ? failure.message : null;
   const loading = !current && !error;
