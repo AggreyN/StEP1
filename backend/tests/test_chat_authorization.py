@@ -53,6 +53,7 @@ VALID = {
     "list_saved": {},
     "search_feed": {},
     "get_board_stats": {},
+    "list_top_employers": {},
 }
 
 

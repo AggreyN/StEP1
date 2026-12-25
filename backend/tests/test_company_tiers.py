@@ -1,5 +1,5 @@
-"""Company sizes: the band rule, and the nightly job against a fake
-Wikidata."""
+"""Company sizes: the band rule, the nightly job against a fake Wikidata, and
+the two places the assistant reads the result."""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ import pytest
 from sqlalchemy import select
 
 from app import config
-from app.models import Company, JobRun
+from app.models import Company, JobRun, MatchScore, Posting
 from app.services import company_tiers, wikidata
 from app.services.ingest_scheduler import JOBS, run_due_jobs
 from app.sources import base
-from tests.conftest import make_row, seed
+from tests.conftest import make_row, onboard, register, run_tool, seed
 
 NOW = datetime(2026, 12, 24, 5, 0, tzinfo=UTC)
 
@@ -298,3 +298,88 @@ def test_shutting_down_stops_between_lookups_and_keeps_what_is_done(db, web, mon
     with pytest.raises(base.Cancelled):
         company_tiers.enrich_companies(db, NOW)
     assert get(db, "One").enriched_at == NOW and get(db, "Two").enriched_at is None
+
+
+# --------------------------------------------------------------------------- #
+# What the assistant reads
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture()
+def sized(client, db):
+    """Two people on one board: Ada's feed is software, Bea's is marketing."""
+    seed(
+        [
+            make_row("big", "Software Engineer Intern", "Mega Corp"),
+            make_row("big2", "Marketing Intern", "Mega Corp"),
+            make_row("mid", "Software Engineer Intern", "Mid 100% Co"),
+            make_row("none", "Software Engineer Intern", "Unsized"),
+            make_row("shut", "Software Engineer Intern", "Shut Corp", active=False),
+        ]
+    )
+    for name, n in (("Mega Corp", 90_000), ("Mid 100% Co", 900), ("Shut Corp", 99_000)):
+        row = db.scalar(select(Company).where(Company.name == name))
+        row.employee_count, row.tier = n, company_tiers.tier_for(n)
+    db.commit()
+    ids = []
+    for email in ("ada@example.com", "bea@example.com"):
+        headers = register(client, email=email)
+        onboard(client, headers)
+        client.get("/feed", headers=headers)
+        ids.append(client.get("/me", headers=headers).json()["id"])
+    ada, bea = ids
+    # Split the board: neither has a score for the other's postings.
+    owner = {"big": ada, "mid": ada, "none": ada, "big2": bea}
+    db.query(MatchScore).delete()
+    for source_id, user_id in owner.items():
+        posting = db.scalar(select(Posting).where(Posting.source_id == source_id))
+        posting.verticals = ["tech"]
+        db.add(
+            MatchScore(
+                user_id=user_id, posting_id=posting.id, score=50, reasons=[], profile_version=1
+            )
+        )
+    db.commit()
+    return SimpleNamespace(ada=ada, bea=bea)
+
+
+def test_top_employers_are_largest_first_and_all_hiring(db, sized):
+    data, ok = run_tool(db, sized.ada, "list_top_employers")
+    assert ok
+    rows = [(e["company"], e["tier"], e["open_postings"]) for e in data["employers"]]
+    # Shut Corp is the largest and has nothing open. No size sorts last.
+    assert rows == [("Mega Corp", "mega", 2), ("Mid 100% Co", "mid", 1), ("Unsized", None, 1)]
+
+
+def test_top_employers_filters_and_limit(db, sized):
+    def names(**args):
+        data, ok = run_tool(db, sized.ada, "list_top_employers", args)
+        assert ok, data
+        return [e["company"] for e in data["employers"]]
+
+    assert names(tier="mid") == ["Mid 100% Co"]
+    assert names(limit=1) == ["Mega Corp"]
+    assert names(vertical="business") == []
+    assert run_tool(db, sized.ada, "list_top_employers", {"limit": 26})[1] is False
+    assert run_tool(db, sized.ada, "list_top_employers", {"tier": "huge"})[1] is False
+
+
+@pytest.mark.parametrize("args", [{"company": "mega"}, {"tier": "mega"}])
+def test_size_filters_narrow_the_callers_own_feed_and_never_widen_it(db, sized, args):
+    def found(user_id, **filters):
+        data, ok = run_tool(db, user_id, "search_feed", filters)
+        assert ok, data
+        assert data["count"] == len(data["postings"])
+        return {p["posting_id"] for p in data["postings"]}
+
+    # Mega Corp has a posting in each feed; each person gets only their own.
+    assert found(sized.ada, **args) == {"simplify:big"} < found(sized.ada)
+    assert found(sized.bea, **args) == {"simplify:big2"} == found(sized.bea)
+
+
+def test_company_filter_takes_wildcards_literally(db, sized):
+    def count(company):
+        return run_tool(db, sized.ada, "search_feed", {"company": company})[0]["count"]
+
+    assert count("100%") == 1 and count("%") == 1 and count("_") == 0
+    assert count("mega' OR 1=1 --") == 0
