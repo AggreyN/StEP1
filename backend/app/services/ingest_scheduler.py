@@ -51,7 +51,7 @@ from sqlalchemy.orm import Session
 from app import config
 from app.database import SessionLocal
 from app.models import IngestRun, JobRun
-from app.services import ghost_notice
+from app.services import company_tiers, ghost_notice
 from app.sources import backfill, base
 from app.sources.backfill import RunResult
 from app.sources.base import Source
@@ -209,6 +209,12 @@ JOBS: dict[str, Job] = {
             "chat_retention",
             timedelta(hours=config.RETENTION_INTERVAL_HOURS),
             _chat_retention,
+        ),
+        # Last: the only one that waits on somebody else's server.
+        Job(
+            "enrich_companies",
+            timedelta(hours=config.ENRICH_INTERVAL_HOURS),
+            company_tiers.enrich_companies,
         ),
     )
 }

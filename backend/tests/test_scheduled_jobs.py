@@ -179,7 +179,11 @@ def test_ghosting_is_registered_nightly():
 
 @pytest.mark.parametrize(
     ("setting", "job"),
-    [("GHOST_INTERVAL_HOURS", "ghost"), ("RETENTION_INTERVAL_HOURS", "chat_retention")],
+    [
+        ("GHOST_INTERVAL_HOURS", "ghost"),
+        ("RETENTION_INTERVAL_HOURS", "chat_retention"),
+        ("ENRICH_INTERVAL_HOURS", "enrich_companies"),
+    ],
 )
 def test_each_interval_is_a_setting(monkeypatch, setting, job):
     """Read when the module loads, as the other settings are."""
