@@ -298,3 +298,73 @@ dialog::backdrop {
     animation: none !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Per-feed themes. The feed switch sets data-vertical on <html> while that
+   feed is on screen (app/page.tsx). Page, ink and accent move together, so
+   every component follows with no new classes. The colours that mean
+   something (danger, positive, warn) stay as they are.
+   Every pair is checked by `node scripts/contrast.mjs`, as above, and the two
+   dark blocks must stay identical here too.
+--------------------------------------------------------------------------- */
+:root[data-vertical="business"] {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-2: #e8edf5;
+  --border: #d6dee9;
+  --border-strong: #6f7f99;
+  --text: #16202f;
+  --muted: #45536a;
+  --faint: #5c6a80;
+  --accent: #1b2a4a;
+  --accent-hover: #122039;
+  --accent-fg: #ffffff;
+  --accent-soft: #e4eaf4;
+  --accent-text: #1b2a4a;
+  --gold: #8a6d1a;
+  --gold-soft: #faf2d9;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-vertical="business"]:not([data-theme="light"]) {
+    --bg: #0d131f;
+    --surface: #151d2c;
+    --surface-2: #1d2738;
+    --border: #27344a;
+    --border-strong: #71839f;
+    --text: #e8eef8;
+    --muted: #a9b7cc;
+    --faint: #8e9cb3;
+    --accent: #8fb3e8;
+    --accent-hover: #a8c6f2;
+    --accent-fg: #0b1220;
+    --accent-soft: #1c2b44;
+    --accent-text: #a3c1ee;
+    --gold: #e0bd54;
+    --gold-soft: #2e2611;
+  }
+}
+
+:root[data-vertical="business"][data-theme="dark"] {
+  --bg: #0d131f;
+  --surface: #151d2c;
+  --surface-2: #1d2738;
+  --border: #27344a;
+  --border-strong: #71839f;
+  --text: #e8eef8;
+  --muted: #a9b7cc;
+  --faint: #8e9cb3;
+  --accent: #8fb3e8;
+  --accent-hover: #a8c6f2;
+  --accent-fg: #0b1220;
+  --accent-soft: #1c2b44;
+  --accent-text: #a3c1ee;
+  --gold: #e0bd54;
+  --gold-soft: #2e2611;
+}
+
+/* The score badge picks up the gold where a feed defines one. */
+:root[data-vertical="business"] .score-accent {
+  background: var(--gold);
+  color: var(--accent-fg);
+}
