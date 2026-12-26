@@ -56,7 +56,7 @@ export default function PrivacyPage() {
           What you do here: the postings you save, the applications you track,
           the events and notes on each one, and any review you send.
         </li>
-        <li>Your conversations with the assistant, if you use it.</li>
+        <li>Your conversations with Pilot, the AI assistant, if you use it.</li>
       </Items>
 
       <Rule />
@@ -70,7 +70,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           Nothing is sold. Nothing is shared with anyone, except the two cases
-          described under Tailored resumes and The assistant below.
+          described under Tailored resumes and Pilot below.
         </p>
       </Paragraphs>
 
@@ -111,16 +111,15 @@ export default function PrivacyPage() {
 
       <Rule />
 
-      <SectionLabel>The assistant</SectionLabel>
+      <SectionLabel>Pilot</SectionLabel>
       <p className="m-0 max-w-[62ch]" data-testid="privacy-assistant">
-        Your messages to the assistant, and whatever of your profile,
+        Your messages to Pilot, and whatever of your profile,
         applications (notes included), saved postings and matches it looks up
         to answer, are sent to Anthropic&apos;s Claude on Amazon Bedrock. None
         of it is used to train models. Your resume file is never sent, only
         the skills read from it. Conversations are kept so you can come back to
         them, and deleted 90 days after the last message, or as soon as you
-        delete one from the assistant&apos;s History. Don&apos;t paste in
-        anything you wouldn&apos;t want kept.
+        delete one from Pilot&apos;s History. Don&apos;t paste in anything you wouldn&apos;t want kept.
       </p>
 
       <Rule />
@@ -146,8 +145,8 @@ export default function PrivacyPage() {
       <Paragraphs>
         <p>
           Go to Profile, then Delete my account. That removes your account, your
-          resume file, your base and saved resumes, your conversations with the
-          assistant and all of your history immediately.
+          resume file, your base and saved resumes, your conversations with
+          Pilot and all of your history immediately.
         </p>
         <p>
           Or email me and I will do it for you:{" "}
