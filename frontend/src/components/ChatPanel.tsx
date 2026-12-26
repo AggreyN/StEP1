@@ -1,5 +1,5 @@
 "use client";
-// The assistant, in a side panel on every signed-in screen: the point is not
+// Pilot, the assistant, in a side panel on every signed-in screen: the point is not
 // having to leave what you are doing to ask. It reads your data and never
 // changes it. The server enforces that (backend services/chat_tools.py);
 // this panel shows what it said, and under each answer what it looked at.
@@ -210,7 +210,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         storeConversation(null);
         setError("That conversation is gone. Send again to start a new one.");
       } else {
-        setError(e instanceof Error ? e.message : "Couldn't reach the assistant.");
+        setError(e instanceof Error ? e.message : "Couldn't reach Pilot.");
       }
     } finally {
       setBusy(false);
@@ -247,7 +247,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
     >
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-3 sm:h-14">
         <h2 id="chat-heading" className="mr-auto text-base font-semibold">
-          {view === "history" ? "Past conversations" : "Assistant"}
+          {view === "history" ? "Past conversations" : "Pilot"}
         </h2>
         {view === "chat" ? (
           <button type="button" onClick={() => setView("history")} className={headerButton}>
@@ -264,7 +264,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close the assistant"
+          aria-label="Close Pilot"
           className="inline-flex h-9 w-9 items-center justify-center rounded-control text-muted hover:bg-surface-2 hover:text-fg"
         >
           <XIcon />
@@ -339,7 +339,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <label htmlFor="chat-message" className="sr-only">
-              Message the assistant
+              Message Pilot
             </label>
             <textarea
               id="chat-message"
@@ -349,7 +349,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onComposerKey}
-              placeholder="Ask about your search"
+              placeholder="Ask Pilot"
               className="w-full resize-none rounded-control border border-line-strong bg-surface px-3 py-2 text-[15px] text-fg placeholder:text-faint"
             />
             <div className="mt-2 flex items-center justify-between gap-2">

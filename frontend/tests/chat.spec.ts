@@ -13,15 +13,17 @@ async function openPanel(page: Page) {
 async function ask(page: Page, question: string) {
   const replies = page.getByTestId("chat-reply");
   const before = await replies.count();
-  await page.getByLabel("Message the assistant").fill(question);
-  await page.getByLabel("Message the assistant").press("Enter");
+  await page.getByLabel("Message Pilot").fill(question);
+  await page.getByLabel("Message Pilot").press("Enter");
   await expect(replies).toHaveCount(before + 1);
 }
 
 test("asks from any screen, shows what it looked at, and keeps the conversation", async ({ page }) => {
   await signInDemo(page);
+  await expect(page.getByTestId("chat-open")).toHaveText("Ask Pilot");
   await openPanel(page);
-  await expect(page.getByLabel("Message the assistant")).toBeFocused();
+  await expect(panel(page).getByRole("heading", { name: "Pilot" })).toBeVisible();
+  await expect(page.getByLabel("Message Pilot")).toBeFocused();
 
   // Starters come from the student's own profile.
   const empty = page.getByTestId("chat-empty");
@@ -52,14 +54,14 @@ test("asks from any screen, shows what it looked at, and keeps the conversation"
 test("Enter sends, Shift+Enter is a new line, Escape closes and gives focus back", async ({ page }) => {
   await signInDemo(page);
   await openPanel(page);
-  const box = page.getByLabel("Message the assistant");
+  const box = page.getByLabel("Message Pilot");
   await box.fill("hello");
   await box.press("Shift+Enter");
   await box.pressSequentially("there");
   await expect(box).toHaveValue("hello\nthere");
   await box.press("Enter");
   await expect(page.getByTestId("chat-user")).toHaveText("hello\nthere");
-  await expect(page.getByTestId("chat-reply")).toContainText("mock assistant");
+  await expect(page.getByTestId("chat-reply")).toContainText("mock of Pilot");
   await expect(page.getByTestId("chat-looked-at")).toHaveCount(0); // it looked nothing up
 
   await page.keyboard.press("Escape");
@@ -96,11 +98,11 @@ test("a refusal gives the question back to send again", async ({ page }) => {
   await signInDemo(page);
   await page.evaluate(() => localStorage.setItem("step1.mock.fail", "429 POST /chat"));
   await openPanel(page);
-  await page.getByLabel("Message the assistant").fill("Which applications have gone quiet?");
-  await page.getByLabel("Message the assistant").press("Enter");
+  await page.getByLabel("Message Pilot").fill("Which applications have gone quiet?");
+  await page.getByLabel("Message Pilot").press("Enter");
 
-  await expect(errorNote(page)).toContainText("You've used the assistant a lot today");
-  await expect(page.getByLabel("Message the assistant")).toHaveValue("Which applications have gone quiet?");
+  await expect(errorNote(page)).toContainText("You've used Pilot a lot today");
+  await expect(page.getByLabel("Message Pilot")).toHaveValue("Which applications have gone quiet?");
   await expect(page.getByTestId("chat-user")).toHaveCount(0);
 });
 

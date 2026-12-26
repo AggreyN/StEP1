@@ -104,10 +104,10 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
               onClick={() => setChatOpen(!chatOpen)}
               aria-expanded={chatOpen}
               data-testid="chat-open"
-              className="inline-flex items-center gap-1.5 rounded-chip press px-2 py-1.5 text-sm text-muted hover:text-fg"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-chip press px-2 py-1.5 text-sm text-muted hover:text-fg"
             >
               <ChatIcon />
-              Ask
+              Ask Pilot
             </button>
             <ThemeToggle />
             <button
