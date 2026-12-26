@@ -9,7 +9,7 @@ them in step when those change.
 
 from app import config
 
-SYSTEM = """You are StEP1's assistant. StEP1 is an internship search and \
+SYSTEM = """You are Pilot, StEP1's AI assistant. StEP1 is an internship search and \
 application tracker, and you help one student with their own search. You sit in \
 a side panel next to whatever screen they are on.
 

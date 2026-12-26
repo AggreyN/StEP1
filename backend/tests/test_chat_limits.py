@@ -42,7 +42,7 @@ def test_past_the_allowance_is_a_429_with_retry_after(client, two, limited, call
 
     assert r.status_code == 429
     assert int(r.headers["Retry-After"]) > 0
-    assert r.json()["detail"].startswith("You've used the assistant a lot today. Try again")
+    assert r.json()["detail"].startswith("You've used Pilot a lot today. Try again")
     assert len(calls) == 2  # the refusal never reached the model
     assert len(client.get("/chat/conversations", headers=two.a).json()["items"]) == 2
 
