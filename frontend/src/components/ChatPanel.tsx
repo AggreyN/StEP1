@@ -283,9 +283,13 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
           >
             {!loaded ? null : messages.length === 0 ? (
               <div data-testid="chat-empty">
-                <p className="text-sm text-muted">
-                  Ask about your applications, your matches, or what to do next. I can look things up,
-                  but I can&apos;t change anything.
+                {/* Pilot's greeting, set like its answers. Shown, never sent or stored. */}
+                <p className="text-sm leading-relaxed">
+                  Welcome. My name is Pilot. Ask me anything about StEP1.
+                </p>
+                <p className="mt-1 text-sm text-muted">
+                  I can look up your applications, your matches and the board, but I can&apos;t change
+                  anything.
                 </p>
                 <ul className="mt-3 space-y-2">
                   {starters.map((s) => (
