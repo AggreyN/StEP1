@@ -107,6 +107,20 @@ test("a refusal gives the question back to send again", async ({ page }) => {
   await expect(page.getByTestId("chat-user")).toHaveCount(0);
 });
 
+test("the Ask Pilot button covers none of the header's links", async ({ page }) => {
+  await signInDemo(page);
+  await page.goto("/review"); // a narrow page: the tightest header
+  const links = page.getByRole("banner").getByRole("navigation", { name: "Main" }).getByRole("link");
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(links.last()).toHaveText("Admin"); // the owner's, and the longest the row gets
+    await page.evaluate(() => document.fonts.ready);
+    const last = (await links.last().boundingBox())!;
+    const button = (await page.getByTestId("chat-open").boundingBox())!;
+    expect(last.x + last.width, `at ${width}px`).toBeLessThanOrEqual(button.x);
+  }
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`the open panel is accessible and fits (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
