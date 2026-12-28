@@ -19,6 +19,6 @@
   ],
   "fallback": {
     "looked_at": [],
-    "content": "This is the mock assistant, so it only knows a few questions. Try one of the suggestions to see how answers look."
+    "content": "This is a mock of Pilot, so it only knows a few questions. Try one of the suggestions to see how answers look."
   }
 }

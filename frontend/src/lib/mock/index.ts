@@ -1073,7 +1073,7 @@ function forcedFailure(method: string, path: string): MockResponse | null {
           : path === "/tailor"
             ? "You've tailored a lot of resumes today. Try again tomorrow."
             : path === "/chat"
-              ? "You've used the assistant a lot today. Try again in about 3 hours."
+              ? "You've used Pilot a lot today. Try again in about 3 hours."
               : "Too many attempts. Wait a minute and try again.";
       return ok({ detail }, 429, { "Retry-After": "60" });
     }
@@ -1083,7 +1083,7 @@ function forcedFailure(method: string, path: string): MockResponse | null {
       return err(503, "The resume writer is busy right now. Try again in a few minutes.");
     }
     if (status === 503 && path === "/chat") {
-      return err(503, "The assistant is busy right now. Try again in a minute.");
+      return err(503, "Pilot is busy right now. Try again in a minute.");
     }
     return err(status, "The server had a problem. Nothing was changed. Try again.");
   } catch {

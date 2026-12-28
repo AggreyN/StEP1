@@ -1,4 +1,4 @@
-"""The in-app assistant.
+"""Pilot, the in-app assistant.
 
     POST   /chat                         a message in, the assistant's answer out
     GET    /chat/conversations           the caller's conversations, newest first
@@ -37,7 +37,7 @@ router = APIRouter(tags=["chat"])
 log = logging.getLogger(__name__)
 
 NOT_THERE = "That conversation doesn't exist."
-BUSY = "The assistant is busy right now. Try again in a minute."
+BUSY = "Pilot is busy right now. Try again in a minute."
 
 
 def _owned(db: Session, conversation_id: int, user_id: int) -> ChatConversation:
@@ -67,7 +67,7 @@ def post_chat(body: ChatIn, user: User = Depends(current_user), db: Session = De
     # Per person, not per address: it bounds a runaway loop, not normal use.
     wait = take(config.CHAT_RATE_LIMIT, ("chat", str(user.id)))
     if wait is not None:
-        return used_a_lot("the assistant", wait)
+        return used_a_lot("Pilot", wait)
     try:
         turn = chat.reply(db, user.id, body.message, conversation)
     except (llm.LLMUnavailable, llm.LLMBadOutput) as exc:

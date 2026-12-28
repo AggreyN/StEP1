@@ -88,7 +88,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
                 key={n.href}
                 href={n.href}
                 aria-current={active(n.href) ? "page" : undefined}
-                className={`press rounded-chip px-3 py-1.5 text-sm ${
+                className={`press rounded-chip px-2 py-1.5 text-sm ${
                   active(n.href) ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"
                 }`}
               >
@@ -104,10 +104,12 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
               onClick={() => setChatOpen(!chatOpen)}
               aria-expanded={chatOpen}
               data-testid="chat-open"
-              className="inline-flex items-center gap-1.5 rounded-chip press px-2 py-1.5 text-sm text-muted hover:text-fg"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-chip press px-2 py-1.5 text-sm text-muted hover:text-fg"
             >
               <ChatIcon />
-              Ask
+              {/* Between the phone's tab bar and a full header there is no room
+                  for both the links and the label: the icon stands alone. */}
+              <span className="sm:max-md:sr-only">Ask Pilot</span>
             </button>
             <ThemeToggle />
             <button
