@@ -289,8 +289,8 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
                   Welcome. My name is Pilot. Ask me anything about StEP1.
                 </p>
                 <p className="mt-1 text-sm text-muted">
-                  I can look up your applications, your matches and the board, but I can&apos;t change
-                  anything.
+                  Pilot can see your applications, your matches and your profile. It looks things up and
+                  tells you what it found. It can&apos;t change anything.
                 </p>
                 <ul className="mt-3 space-y-2">
                   {starters.map((s) => (
@@ -354,7 +354,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onComposerKey}
-              placeholder="Ask Pilot"
+              placeholder="Ask Pilot about your search"
               className="w-full resize-none rounded-control border border-line-strong bg-surface px-3 py-2 text-[15px] text-fg placeholder:text-faint"
             />
             <div className="mt-2 flex items-center justify-between gap-2">

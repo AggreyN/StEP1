@@ -28,6 +28,8 @@ test("asks from any screen, shows what it looked at, and keeps the conversation"
   // Starters come from the student's own profile.
   const empty = page.getByTestId("chat-empty");
   await expect(empty).toContainText("Welcome. My name is Pilot. Ask me anything about StEP1.");
+  await expect(empty).toContainText("Pilot can see your applications, your matches and your profile.");
+  await expect(page.getByPlaceholder("Ask Pilot about your search")).toBeVisible();
   await expect(empty.getByRole("button")).toHaveCount(3);
   await expect(empty.getByRole("button", { name: "Any new Software Engineering roles for me?" })).toBeVisible();
 
