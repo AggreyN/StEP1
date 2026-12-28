@@ -102,6 +102,40 @@ test("the Feed filter narrows to one feed, and a posting in both says so", async
   await chooseFeeds(page, ["Tech"]);
 });
 
+test("the business feed has its own colours, in light and dark, and only while it is on screen", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await signInDemo(page);
+  await chooseFeeds(page, ["Tech", "Business and finance"]);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const badge = page.getByTestId("posting-card").first().getByLabel(/^Match score/);
+  const cream = "rgb(247, 241, 230)";
+  await expect.poll(background).toBe(cream);
+
+  await page.getByTestId("vertical-filter").getByRole("radio", { name: "Business and finance" }).click();
+  await expect.poll(background).toBe("rgb(243, 245, 249)");
+  await expect(badge).toHaveCSS("background-color", "rgb(138, 109, 26)");
+
+  // Dark chosen by hand on a light system, then dark from the system.
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect.poll(background).toBe("rgb(13, 19, 31)");
+  await expect(badge).toHaveCSS("color", "rgb(11, 18, 32)");
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect.poll(background).toBe("rgb(243, 245, 249)");
+  await page.evaluate(() => localStorage.removeItem("step1.theme"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.reload();
+  await expect.poll(background).toBe("rgb(13, 19, 31)");
+  await page.emulateMedia({ colorScheme: "light" });
+
+  // Another screen, or the other feed, is back to the usual colours.
+  await page.getByRole("link", { name: "Saved" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/saved/);
+  await expect.poll(background).toBe(cream);
+  await page.goto("/?vertical=tech");
+  await expect(page.getByTestId("posting-card").first()).toBeVisible();
+  await expect.poll(background).toBe(cream);
+});
+
 test("a posting reached through Jobright says so on its link", async ({ page }) => {
   await signInDemo(page);
   await chooseFeeds(page, ["Business and finance"]);

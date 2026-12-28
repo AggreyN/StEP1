@@ -30,6 +30,11 @@ const light = block(":root {");
 const darkMedia = block(':root:not([data-theme="light"]) {');
 const darkAttr = block(':root[data-theme="dark"] {');
 
+// A feed's theme replaces some tokens and inherits the rest.
+const business = block(':root[data-vertical="business"] {');
+const businessDarkMedia = block(':root[data-vertical="business"]:not([data-theme="light"]) {');
+const businessDarkAttr = block(':root[data-vertical="business"][data-theme="dark"] {');
+
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const lin = (c) => {
   const s = c / 255;
@@ -123,10 +128,15 @@ const MIN_HUE_GAP = 15;
 let failures = 0;
 const pad = (s, n) => String(s).padEnd(n);
 
+// Only where a theme has gold.
+const GOLD = [
+  ["accent-fg", "gold", TEXT, "score badge in the business feed"],
+];
+
 function report(name, t) {
   console.log(`\n${name}`);
   console.log(`${pad("foreground", 24)}${pad("background", 24)}${pad("ratio", 9)}${pad("needs", 7)}${pad("", 6)}used for`);
-  for (const [fg, bg, min, where] of PAIRS) {
+  for (const [fg, bg, min, where] of t.gold ? [...PAIRS, ...GOLD] : PAIRS) {
     if (!t[fg] || !t[bg]) throw new Error(`missing token --${!t[fg] ? fg : bg}`);
     const r = ratio(t[fg], t[bg]);
     const ok = r >= min;
@@ -149,8 +159,12 @@ function report(name, t) {
 
 report("LIGHT", light);
 report("DARK", darkMedia);
+report("BUSINESS, LIGHT", { ...light, ...business });
+report("BUSINESS, DARK", { ...darkMedia, ...businessDarkMedia });
 
-const same = JSON.stringify(darkMedia) === JSON.stringify(darkAttr);
+const same =
+  JSON.stringify(darkMedia) === JSON.stringify(darkAttr) &&
+  JSON.stringify(businessDarkMedia) === JSON.stringify(businessDarkAttr);
 console.log(`\nDark tokens under prefers-color-scheme and under [data-theme="dark"] are ${same ? "identical" : "DIFFERENT"}.`);
 if (!same) failures++;
 
