@@ -160,6 +160,7 @@ def test_no_tool_writes_anything(db, board_with_a_trap):
         "list_applications": {"status": "applied"},
         "get_application": {"application_id": alpha_app},
         "search_feed": {"min_score": 0, "location": "DC", "remote_only": True},
+        "list_top_employers": {"tier": "mega", "limit": 5},
     }
     for user_id in (alpha_id, alpha_id + 1):
         for name in chat_tools.TOOLS:

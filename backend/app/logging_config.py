@@ -90,6 +90,9 @@ def setup() -> None:
     root.setLevel(logging.INFO)
     # uvicorn's own access line would duplicate ours (and log raw paths).
     logging.getLogger("uvicorn.access").disabled = True
+    # httpx logs every request it makes: a couple of hundred lines a night from
+    # the company size job, whose own summary line says what matters.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 class AccessLogMiddleware:

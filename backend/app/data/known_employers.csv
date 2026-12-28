@@ -1,0 +1,269 @@
+normalized_name,employees
+walmart,2100000
+amazon,1550000
+accenture,774000
+united parcel service ups,490000
+the home depot,470000
+deloitte,460000
+target,440000
+bosch,418000
+marriott international,418000
+ernst and young,393000
+pwc,370000
+starbucks,361000
+capgemini,341000
+costco,333000
+pepsico,319000
+jp morgan chase,317000
+jpmorgan chase,317000
+jpmorganchase,317000
+siemens,312000
+cvs health,300000
+hitachi,280000
+kpmg,275000
+ibm,270000
+lowe s,270000
+samsung,262000
+disney,233000
+citi,229000
+microsoft,228000
+wells fargo,217000
+bank of america,213000
+hsbc,211000
+huawei,208000
+rtx,185000
+google,183000
+boeing,172000
+ford motor,171000
+apple,164000
+general motors,162000
+oracle,162000
+schneider electric,160000
+airbus,157000
+bytedance,150000
+mcdonald s,150000
+aptiv,141000
+at and t,140000
+jabil,138000
+johnson and johnson,138000
+nissan,133000
+tesla,125000
+thermo fisher,125000
+lockheed martin,121000
+koch,120000
+koch industries,120000
+carnival,115000
+abbott,114000
+caterpillar,113000
+sony,113000
+abb,110000
+schaeffler,110000
+dell technologies,108000
+intel,108000
+procter and gamble,108000
+publicis groupe,108000
+bae systems,107000
+tencent,105000
+elevance health,104000
+roche,103000
+honeywell,102000
+td,101000
+bp,100500
+siemens energy,100000
+royal bank of canada,98000
+northrop grumman,97000
+shell,96000
+astrazeneca,94300
+eaton,94000
+ericsson,94000
+johnson controls,94000
+barclays,92900
+deutsche bank,90000
+marsh mclennan,90000
+scotiabank,88000
+cisco,86000
+thales,83000
+sanofi,82900
+pfizer,81000
+morgan stanley,80000
+nokia,78000
+nike,77800
+fidelity investments,77000
+salesforce,76000
+john deere,75800
+american express,75100
+ge vernova,75000
+merck,75000
+meta,74000
+cigna group,73500
+emerson,73000
+emerson electric,73000
+wsp,73000
+t mobile,70000
+coca cola,69700
+cummins,69600
+philips,68000
+humana,65700
+danaher,63000
+3m,61500
+hewlett packard enterprise,61000
+hpe,61000
+micron technology,61000
+leonardo,60000
+hp,58000
+abbvie,55000
+allstate,55000
+pnc,55000
+pnc financial services,55000
+bank of montreal,53600
+bmo,53600
+amentum,53000
+boston scientific,53000
+ge aerospace,53000
+state street,53000
+capital one,52600
+bny,51800
+qualcomm,49000
+takeda,49000
+ecolab,48000
+leidos,48000
+wtw,48000
+eli lilly and,47000
+l3harris technologies,47000
+lilly,47000
+cintas,46500
+goldman sachs,46500
+chevron,45300
+trane technologies,45000
+asml,44000
+illinois tool works,44000
+chubb,43000
+s and p global,42400
+mckinsey and,40000
+western digital,40000
+fiserv,38000
+prudential,38000
+usaa,38000
+broadcom,37000
+dow,36000
+nvidia,36000
+booz allen,35800
+booz allen hamilton,35800
+mastercard,35300
+applied materials,35000
+bristol myers squibb,34100
+texas instruments,34000
+travelers,34000
+boston consulting group,33000
+charles schwab,32100
+live nation,32000
+stantec,32000
+union pacific,32000
+visa,31600
+kiewit,31000
+uber,31000
+vertiv,31000
+adobe,30700
+geico,30000
+paccar,30000
+wabtec,30000
+amd,28000
+amgen,28000
+gdit,28000
+general dynamics information technology,28000
+rockwell automation,27000
+onsemi,26000
+servicenow,26000
+caci,25000
+cn,24700
+paypal,24400
+analog devices,24000
+saic,24000
+doordash,23700
+m and t bank,22100
+spacex,22000
+garmin,21800
+ametek,21500
+blackrock,21100
+motorola solutions,21000
+workday,20400
+parsons,20000
+synopsys,20000
+vanguard,20000
+daiichi sankyo,19700
+microchip technology,19400
+the hartford,19100
+bain and,19000
+tapestry,18600
+intuit,18200
+hubbell,18000
+peraton,18000
+bombardier,17900
+lam research,17600
+expedia group,16500
+palo alto networks,16000
+intuitive,15600
+intuitive surgical,15600
+keysight technologies,15500
+autodesk,15300
+kla,15000
+rivian,14900
+fortinet,14100
+constellation energy,14000
+netflix,14000
+zoetis,13800
+genentech,13500
+globalfoundries,13000
+intercontinental exchange,12900
+cadence design systems,12700
+atlassian,12200
+trimble,12100
+general dynamics mission systems,12000
+sas,12000
+morningstar,11300
+blue origin,11000
+skyworks,10000
+zebra technologies,9900
+lawrence livermore national laboratory llnl,9000
+mitre,9000
+stifel,9000
+johns hopkins applied physics laboratory,8800
+ciena,8600
+w r berkley,8600
+stripe,8500
+nintendo,8200
+snowflake,7800
+crane,7500
+ptc,7500
+airbnb,7300
+marvell,7000
+docusign,6800
+lucid motors,6800
+moderna,5800
+baird,5200
+draftkings,5100
+milliman,5000
+snap,4900
+pinterest,4700
+the aerospace,4600
+palantir,3900
+palantir technologies,3900
+coinbase,3800
+sharkninja,3600
+pimco,3400
+lazard,3200
+rubrik,3200
+citadel,3000
+jane street,3000
+susquehanna international group,3000
+lyft,2900
+point72,2900
+match group,2500
+roblox,2500
+robinhood,2300
+draper,2200
+two sigma,2000
+semtech,1900
+cboe,1700
+cirrus logic,1600
+figma,1600

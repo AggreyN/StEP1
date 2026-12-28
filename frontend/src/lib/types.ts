@@ -374,7 +374,8 @@ export type ChatTool =
   | "get_application"
   | "list_saved"
   | "search_feed"
-  | "get_board_stats";
+  | "get_board_stats"
+  | "list_top_employers";
 
 export interface ChatMessage {
   role: "user" | "assistant";

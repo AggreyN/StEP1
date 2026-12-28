@@ -327,6 +327,17 @@ INGEST_SHUTDOWN_GRACE_S = float(os.getenv("INGEST_SHUTDOWN_GRACE_S", "15"))
 # whatever these say.
 GHOST_INTERVAL_HOURS = float(os.getenv("GHOST_INTERVAL_HOURS", "24"))
 RETENTION_INTERVAL_HOURS = float(os.getenv("RETENTION_INTERVAL_HOURS", "24"))
+ENRICH_INTERVAL_HOURS = float(os.getenv("ENRICH_INTERVAL_HOURS", "24"))
+
+# --- Company sizes (services/company_tiers.py) ---
+# Lookups per run, a hard cap: one bad night costs this many rows, not the table.
+ENRICH_BATCH = int(os.getenv("ENRICH_BATCH", "100"))
+# How old a company's size may get before it is looked up again.
+ENRICH_REFRESH_DAYS = int(os.getenv("ENRICH_REFRESH_DAYS", "180"))
+# An email address or URL, sent to Wikidata as its user-agent policy asks of
+# automated clients. Empty: nothing is looked up, and only the employers in
+# the seed file get a size. Set it in the environment, never in the repo.
+WIKIDATA_CONTACT = os.getenv("WIKIDATA_CONTACT", "").strip()
 
 # --- Matching ---
 # Postings older than this are hard-filtered out of the feed. Most intern reqs

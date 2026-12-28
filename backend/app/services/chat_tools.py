@@ -29,8 +29,9 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app import limits
-from app.models import Application, MatchScore, Posting, Profile, SavedPosting
-from app.services import board, postings, timeline
+from app.models import Application, Company, MatchScore, Posting, Profile, SavedPosting
+from app.services import board, dedupe, postings, timeline
+from app.services.company_tiers import TIER_NAMES
 from app.sources.roles import ROLE_LABELS
 
 ROWS_MAX = 25
@@ -226,6 +227,8 @@ def search_feed(db: Session, user_id: int, args: dict) -> dict:
         min_score=args.get("min_score"),
         remote=args.get("remote_only"),
         vertical=args.get("vertical"),
+        company=args.get("company"),
+        tier=args.get("tier"),
     )
     joined = (Posting, MatchScore.score, MatchScore.reasons)
     total = db.scalar(
@@ -257,6 +260,30 @@ def get_board_stats(db: Session, user_id: int, args: dict) -> dict:
         "companies": stats.companies,
         "role_families": stats.role_families,
         "updated_at": _iso(stats.updated_at),
+    }
+
+
+def list_top_employers(db: Session, user_id: int, args: dict) -> dict:
+    """Board-wide, like get_board_stats: nothing about the caller."""
+    conditions = [Posting.active.is_(True), Posting.is_visible.is_(True), dedupe.SHOWN]
+    if args.get("vertical"):
+        conditions.append(Posting.verticals.overlap([args["vertical"]]))
+    if args.get("tier"):
+        conditions.append(Company.tier == args["tier"])
+    open_postings = func.count(Posting.id)
+    rows = db.execute(
+        select(Company.name, Company.tier, Company.employee_count, open_postings)
+        .join(Posting, Posting.company_id == Company.id)
+        .where(*conditions)
+        .group_by(Company.id)
+        .order_by(Company.employee_count.desc().nulls_last(), open_postings.desc(), Company.id)
+        .limit(args.get("limit") or 10)
+    ).all()
+    return {
+        "employers": [
+            {"company": name, "tier": tier, "employees": employees, "open_postings": n}
+            for name, tier, employees, n in rows
+        ]
     }
 
 
@@ -322,6 +349,16 @@ TOOLS: dict[str, Tool] = {
                     "min_score": {"type": "integer", "minimum": 0, "maximum": 100},
                     "remote_only": {"type": "boolean"},
                     "vertical": {"type": "string", "enum": ["tech", "business"]},
+                    "company": {
+                        "type": "string",
+                        "maxLength": 120,
+                        "description": "Part of a company name, e.g. 'Capital One'.",
+                    },
+                    "tier": {
+                        "type": "string",
+                        "enum": list(TIER_NAMES),
+                        "description": "Company size band by headcount.",
+                    },
                 }  # fmt: skip
             ),
             search_feed,
@@ -332,6 +369,21 @@ TOOLS: dict[str, Tool] = {
             "when the listings were last refreshed. Nothing about this student.",
             _object(),
             get_board_stats,
+        ),
+        Tool(
+            "list_top_employers",
+            "Companies hiring on the board, largest employers first, with how many "
+            "postings each has open. Size is public headcount data: mega is 50,000 or "
+            "more employees, large 5,000 or more, mid 500 or more, small under 500; "
+            "null means no size on record. Nothing about this student.",
+            _object(
+                {
+                    "vertical": {"type": "string", "enum": ["tech", "business"]},
+                    "tier": {"type": "string", "enum": list(TIER_NAMES)},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": ROWS_MAX},
+                }
+            ),
+            list_top_employers,
         ),
     )
 }

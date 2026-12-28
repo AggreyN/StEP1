@@ -83,6 +83,7 @@ const LOOKED: Record<ChatTool, string> = {
   list_saved: "your saved postings",
   search_feed: "your matches",
   get_board_stats: "the board",
+  list_top_employers: "the largest employers",
 };
 
 export function lookedAt(tools: ChatTool[]): string | null {

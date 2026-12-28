@@ -14,7 +14,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app import limits
-from app.models import INTEREST_ROLES, Application, MatchScore, Posting, Profile, SavedPosting
+from app.models import (
+    INTEREST_ROLES,
+    Application,
+    Company,
+    MatchScore,
+    Posting,
+    Profile,
+    SavedPosting,
+)
 from app.schemas import ApplicationRef, CompanyOut, PostingOut, SalaryOut
 from app.services import dedupe
 from app.sources.roles import OTHER, ROLE_LABELS
@@ -38,6 +46,8 @@ def feed_conditions(
     remote: bool | None = None,
     kind: str | None = None,
     vertical: str | None = None,
+    company: str | None = None,
+    tier: str | None = None,
 ) -> list:
     """Which of a user's scored postings their feed shows, with its filters,
     as WHERE conditions over Posting joined to MatchScore. The feed route and
@@ -73,6 +83,13 @@ def feed_conditions(
     # is still found under business.
     wanted = [v for v in (profile.verticals or ["tech"]) if vertical in (None, v)]
     conditions.append(Posting.verticals.overlap(wanted))
+    # EXISTS, not a join, so every caller's query keeps its shape.
+    employer = select(1).where(Company.id == Posting.company_id)
+    if company and company.strip():
+        pattern = f"%{escape_like(company.strip())}%"
+        conditions.append(employer.where(Company.name.ilike(pattern, escape="\\")).exists())
+    if tier:
+        conditions.append(employer.where(Company.tier == tier).exists())
     return conditions
 
 

@@ -49,6 +49,7 @@ os.environ["ALLOWED_ORIGINS"] = "http://localhost:3000"
 # tests that exercise it call it directly with a fake source.
 os.environ["AUTO_INGEST"] = "false"
 os.environ["INGEST_INTERVAL_HOURS"] = "24"
+os.environ["WIKIDATA_CONTACT"] = ""
 os.environ["INGEST_CHECK_MINUTES"] = "30"
 
 

@@ -183,6 +183,10 @@ due 24 hours after this one.
 | `INGEST_CHECK_MINUTES` | `30` | How often the API looks. Also how late a refresh can be, and how soon a failed one is retried |
 | `GHOST_INTERVAL_HOURS` | `24` | How long the ghosting job waits after its last successful run. People who turned email on get one note listing what it closed |
 | `RETENTION_INTERVAL_HOURS` | `24` | The same, for deleting assistant conversations past `CHAT_RETENTION_DAYS` |
+| `ENRICH_INTERVAL_HOURS` | `24` | The same, for looking up company sizes. By hand: `python -m app.jobs.enrich_companies` |
+| `WIKIDATA_CONTACT` | empty | An email address or URL sent to Wikidata, as its policy asks. Empty: only the employers in `app/data/known_employers.csv` get a size |
+| `ENRICH_BATCH` | `100` | Most companies looked up in one run, those with an open posting first |
+| `ENRICH_REFRESH_DAYS` | `180` | How old a company's size may get before it is looked up again |
 
 Automatic refresh is off by default outside development because the
 production design pulls from a scheduled Lambda (§1 of the architecture
